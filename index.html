@@ -549,21 +549,30 @@ function drawFX(name, cx, cy, size, rot, alpha) {   // an effect image drawn as 
 }
 const COL_ANCHOR = {"col_idle": [[-0.68, -41.94], [-0.68, -41.64], [-0.68, -41.94], [-0.68, -42.23]], "col_walk": [[-0.68, -42.29], [-1.65, -41.69], [-2.05, -41.43], [-1.65, -41.69], [-0.68, -42.29], [0.29, -41.69], [0.68, -41.43], [0.29, -41.69]], "col_stomp": [[0.23, -41.92], [0.23, -42.28], [0.23, -42.63], [0.23, -42.87], [0.23, -42.98], [-2.05, -41.31], [-2.05, -40.13], [-2.05, -40.13], [-2.05, -41.07], [-2.05, -41.9]], "col_charge": [[0.35, -41.92], [0.11, -41.92]], "col_down": [[1.14, -39.74], [1.14, -39.86], [1.14, -39.74], [1.14, -39.62]]};   // where the Vicomte sits in each Colossus frame, in world units from its feet
 const COMP_HD = { musketeer: 'musk', halberdier: 'halb', friar: 'fri', hound: 'dog' };
+const COMP_GAIT = { hound: [105, 12], halberdier: [52, 16], musketeer: [45, 16], friar: [45, 16] };   // full speed, and how many pictures a second their legs show at it
+function compLook(c, t) {   // a companion as drawn: they are faster than whoever they follow, so they really step, wait a frame and step again. Smoothed here, or they tremble and flip between walking and standing (the Mastiff did 45 times a second)
+  const L = c.look, dt = L ? t - L.t : -1; if (dt < 0 || dt > 0.5) return c.look = { x: c.x, y: c.y, t, v: 0, go: false, step: 0 };
+  if (dt > 0) { const [full, n] = COMP_GAIT[c.type], dx = c.x - L.x, dy = c.y - L.y, l = Math.hypot(dx, dy), k = Math.max(1 - Math.exp(-dt / 0.06), 1 - 6 / l), d = l * k;   // never drawn more than 6 units from where they are
+    L.x += dx * k; L.y += dy * k; L.step = (L.step + Math.min(d / full, dt * 1.4) * n) % 24;   // their legs keep pace with the ground
+    L.v += (d / dt - L.v) * (1 - Math.exp(-dt / 0.08)); L.go = L.v > full * (L.go ? 0.19 : 0.27); L.t = t; }
+  return L;
+}
 function compHD(c, t) {   // which rigged frame a companion shows
+  const L = compLook(c, t), leg = L.step | 0;
   if (c.type === 'musketeer') {
     if (c.aimT > 0) return c.aimT > 0.45 ? ['musk_fire', Math.min(4, ((0.7 - c.aimT) / 0.05) | 0)] : ['musk_aim', ((t * 5) | 0) % 8];
-    return c.mv ? ['musk_walk', ((c.walk * 1.6) | 0) % 8] : ['musk_idle', ((t * 5) | 0) % 8];
+    return L.go ? ['musk_walk', leg % 8] : ['musk_idle', ((t * 5) | 0) % 8];
   }
   if (c.type === 'halberdier') {
     if (c.swing > 0) return ['halb_swing', 4 + Math.min(5, ((0.2 - c.swing) / 0.2 * 6) | 0)];
-    return c.mv ? ['halb_walk', ((c.walk * 1.6) | 0) % 8] : ['halb_idle', ((t * 5) | 0) % 8];
+    return L.go ? ['halb_walk', leg % 8] : ['halb_idle', ((t * 5) | 0) % 8];
   }
   if (c.type === 'hound') {
     if (c.swing > 0) return ['dog_bite', 2 + Math.min(3, ((0.12 - c.swing) / 0.03) | 0)];
-    return c.mv ? ['dog_run', ((c.walk * 1.2) | 0) % 6] : ['dog_idle', ((t * 5) | 0) % 8];
+    return L.go ? ['dog_run', leg % 6] : ['dog_idle', ((t * 5) | 0) % 8];
   }
   if ((c.bl || 0) > 0.05) return ['fri_bless', Math.round(c.bl * 5)];
-  return c.mv ? ['fri_walk', ((c.walk * 1.6) | 0) % 8] : ['fri_idle', ((t * 5) | 0) % 8];
+  return L.go ? ['fri_walk', leg % 8] : ['fri_idle', ((t * 5) | 0) % 8];
 }
 function enemyHD(e, t) {   // stage 1's rigged enemies: [frame name, index, shadow width], or null for the pixel art
   if (e.type === 'rusher') return e.flash > 0 ? ['rush_hurt', 0, 14] : e.sieging ? ['rush_ram', ((t * 10 + e.walk) | 0) % 8, 14] : ['rush_run', ((e.walk * 1.5) | 0) % 6, 14];
@@ -4598,14 +4607,14 @@ function render() {
     if (e.mark > 0) { ctx.fillStyle = '#ff3b4f'; ctx.fillRect(Math.round(e.x) - 1.5, Math.round(e.y - lh - 9), 3, 3); ctx.fillStyle = '#ffd0d6'; ctx.fillRect(Math.round(e.x) - 0.5, Math.round(e.y - lh - 8), 1, 1); }
     if (e.hp < e.maxHp) { ctx.fillStyle = '#120c1a'; ctx.fillRect(Math.round(e.x - 7), Math.round(e.y - lh - 4), 14, 2); ctx.fillStyle = '#d2384f'; ctx.fillRect(Math.round(e.x - 7), Math.round(e.y - lh - 4), Math.max(1, Math.round(14 * e.hp / e.maxHp)), 2); }
   } });
-  for (const c of S.comps) list.push({ y: c.ko ? c.y - 6 : c.y, f: () => {
+  for (const c of S.comps) { const p = compLook(c, t); list.push({ y: p.y + (c.ko ? -6 : c.type === 'hound' ? 2 : 0), f: () => {   // the Mastiff stays in front of the foe he bites
     const a = ATLAS[c.type], fr = c.type === 'friar' ? ((t * 1.5) | 0) % 2 : c.mv ? ((c.walk * 0.5) | 0) % 2 : c.swing > 0 ? 1 : 0;
-    if (c.ko && S.stage === 5 && !c.rezUsed) { ringCirc(ctx, c.x, c.y - 4, 10, '#5fae6a', 0.35); if (c.rez > 0) { ctx.strokeStyle = '#5fae6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(c.x, c.y - 4, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.rez / 2); ctx.stroke(); } }
-    if (c.ko) { ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(Math.round(c.x - a.h / 4), Math.round(c.y - a.w / 4)); ctx.rotate(Math.PI / 2); drawHD(COMP_HD[c.type] + '_idle', 0, 0, 0, false, false); ctx.restore(); return; }
-    shadow(c.x, c.y, a.w / 2 - 6); const [cn, cf] = compHD(c, t); drawHD(cn, cf, c.x, c.y, c.face < 0, c.flash > 0);
-    if (c.type === 'friar' && c.bl > 0.5) drawFX('fx_spark', c.x + (c.face < 0 ? -9 : 9), c.y - 34, 9 + 2 * Math.sin(t * 8), t, 0.8 * c.bl);
-    if (c.hp < c.maxHp) { const y = Math.round(c.y - a.h / 2 - 4); ctx.fillStyle = '#120c1a'; ctx.fillRect(Math.round(c.x - 7), y, 14, 2); ctx.fillStyle = '#5fae6a'; ctx.fillRect(Math.round(c.x - 7), y, Math.max(1, Math.round(14 * c.hp / c.maxHp)), 2); }
-  } });
+    if (c.ko && S.stage === 5 && !c.rezUsed) { ringCirc(ctx, p.x, p.y - 4, 10, '#5fae6a', 0.35); if (c.rez > 0) { ctx.strokeStyle = '#5fae6a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(p.x, p.y - 4, 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * c.rez / 2); ctx.stroke(); } }
+    if (c.ko) { ctx.save(); ctx.globalAlpha = 0.55; ctx.translate(Math.round(p.x - a.h / 4), Math.round(p.y - a.w / 4)); ctx.rotate(Math.PI / 2); drawHD(COMP_HD[c.type] + '_idle', 0, 0, 0, false, false); ctx.restore(); return; }
+    shadow(p.x, p.y, a.w / 2 - 6); const [cn, cf] = compHD(c, t); drawHD(cn, cf, p.x, p.y, c.face < 0, c.flash > 0);
+    if (c.type === 'friar' && c.bl > 0.5) drawFX('fx_spark', p.x + (c.face < 0 ? -9 : 9), p.y - 34, 9 + 2 * Math.sin(t * 8), t, 0.8 * c.bl);
+    if (c.hp < c.maxHp) { const y = Math.round(p.y - a.h / 2 - 4); ctx.fillStyle = '#120c1a'; ctx.fillRect(Math.round(p.x - 7), y, 14, 2); ctx.fillStyle = '#5fae6a'; ctx.fillRect(Math.round(p.x - 7), y, Math.max(1, Math.round(14 * c.hp / c.maxHp)), 2); }
+  } }); }
   list.push({ y: h.y, f: () => {
     shadow(h.x, h.y, 16);
     if (h.inv > 0 && h.dashing <= 0 && ((t * 30) | 0) % 2) return;
