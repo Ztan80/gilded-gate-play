@@ -371,7 +371,12 @@ button.rib:hover{--rc:#ffe39a;background:none}button.rib:focus-visible{outline:c
 #banner::before,#banner::after{content:"";position:absolute;inset:0;z-index:-2;background:var(--trim);transform:rotate(-2deg)}#banner::after{z-index:-1;inset:calc(var(--p)*6) 0;background:rgba(27,15,29,.96)}#banner.final::after{background:#9c1f2e}
 #banner>*{transform:rotate(-2deg)}#bannerBig{font-size:calc(var(--p)*112);color:var(--gilt);text-shadow:0 calc(var(--p)*5) 0 #000}#banner.final #bannerBig{font-size:calc(var(--p)*128);color:var(--cream)}#bannerSmall{font:700 calc(var(--p)*30)/1 var(--text);letter-spacing:.04em}
 #bannerFace{border:calc(var(--p)*4) solid var(--trim);width:calc(var(--p)*140);height:calc(var(--p)*140);image-rendering:auto}
-@media (pointer:coarse){#roster{bottom:auto;top:calc(var(--p)*92)}}
+/* touch: the items stand above the Dash button, clear of the thumb that steers */
+@media (pointer:coarse){#roster{bottom:auto;top:calc(var(--p)*116)}#items{left:auto;right:calc(var(--p)*58);bottom:calc(var(--p)*360)}#dashBtn{font:700 calc(var(--p)*44)/1 var(--text);color:var(--cream);border:calc(var(--p)*5) solid var(--trim);background:rgba(27,15,29,.62)}.sx .briefKeys:not(.touch){display:none}}
+@media not all and (pointer:coarse){.briefKeys.touch{display:none}}
+#pad{position:fixed;z-index:5;width:84px;height:84px;margin:-42px 0 0 -42px;border-radius:50%;border:2px solid rgba(255,211,107,.55);background:rgba(27,15,29,.25);pointer-events:none}#pad i{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,211,107,.5)}
+#turn{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#140b1a;color:var(--cream);font:400 19px/1.35 var(--text);text-align:center;touch-action:none;--p:.4px}
+#turn svg{width:180px}#turn h2{margin:0;padding:0 52px;height:64px;font:400 42px/1 'Jacquard 24',serif;color:var(--cream);text-shadow:none;--rc:#a3202f;--n:22px;transform:rotate(-3deg)}#turn p{margin:0}#turnBtn{height:58px;padding:0 48px;font-size:23px;--n:18px}#turnSkip{font-size:16px;color:#d8cbe0;padding:10px}
 
 #callBtn:hover{background:none}
 #pauseItems{margin:.8em 0;line-height:1.6}#pauseItems b{color:var(--gold)}
@@ -550,6 +555,10 @@ body:has(#briefScreen:not([hidden]),#endScreen:not([hidden]),#epiScreen:not([hid
   </div>
 </div>
 
+<div id="pad" hidden><i></i></div>
+<div id="turn" hidden><svg viewBox="0 0 120 90"><rect x="14" y="14" width="34" height="62" rx="5" fill="none" stroke="#8a7a92" stroke-width="3"/><rect x="52" y="42" width="62" height="34" rx="5" fill="#4d2140" stroke="#ffd36b" stroke-width="4"/><path d="M56 16c16-4 30 2 35 16M91 32l-9-6M91 32l5-10" fill="none" stroke="#ffd36b" stroke-width="4" stroke-linecap="round"/></svg>
+  <h2 class="rib">Turn your phone</h2><p>The gate is held sideways.</p><button class="rib" id="turnBtn" type="button">Play sideways</button><button class="linkbtn" id="turnSkip" type="button">Stay upright</button></div>
+
 <div class="screen" id="titleScreen">
   <div class="board menu2">
     <h1>The Gilded Gate</h1>
@@ -624,7 +633,7 @@ body:has(#briefScreen:not([hidden]),#endScreen:not([hidden]),#epiScreen:not([hid
     <h2 class="rib ttl" id="briefName"></h2><canvas id="briefFace" width="128" height="128" hidden></canvas>
     <div class="side"><p class="lead" id="briefLead"></p>
       <div class="how" id="briefHow"></div>
-      <div class="foot last"><p class="briefKeys"><kbd>WASD</kbd> move, <kbd>Space</kbd> dash (untouchable while dashing), <kbd>Q</kbd> <kbd>F</kbd> or the mouse buttons throw your items at the mouse, <kbd>E</kbd> call the next wave early, <kbd>P</kbd> pause</p><button class="rib cta" id="briefBtn" type="button">Hold the gate</button></div>
+      <div class="foot last"><p class="briefKeys"><kbd>WASD</kbd> move, <kbd>Space</kbd> dash (untouchable while dashing), <kbd>Q</kbd> <kbd>F</kbd> or the mouse buttons throw your items at the mouse, <kbd>E</kbd> call the next wave early, <kbd>P</kbd> pause</p><p class="briefKeys touch">Slide your left thumb anywhere to move. The buttons on the right dash (untouchable while dashing) and throw your items.</p><button class="rib cta" id="briefBtn" type="button">Hold the gate</button></div>
     </div>
     <button class="cta alt" id="briefBackBtn" type="button">← Other stages</button>
   </div>
@@ -4480,7 +4489,7 @@ function menuSelect(st) {   // unroll that boss's banner and hang the Play ribbo
   const pb = $('playBtn'), c = $('card' + st); if (pb.parentNode !== c) c.appendChild(pb);
   return true;
 }
-function menuPlay() { if (MENU_SEL && stageOpen(progLoad(), MENU_SEL)) startGame(MENU_SEL); }
+function menuPlay() { if (MENU_SEL && stageOpen(progLoad(), MENU_SEL)) { goWide(); startGame(MENU_SEL); } }
 function toggleOpenAll() { const p = progLoad(); p.open = !p.open; progSave(p); renderStages(); }
 function progRecord(won) {   // at the end of a run; fills the end screen's record and any new medals
   const p = progLoad(), wasShut = S.stage < 6 && !stageOpen(p, S.stage + 1), fresh = progAdd(p, S.stage, won, S.wave, S.time, S.gate / GATE.max); progSave(p);
@@ -5120,10 +5129,19 @@ $('epiBtn').onclick = () => { $('epiScreen').hidden = true; $('endScreen').hidde
 $('setShake').checked = SET.shake; $('setShake').onchange = e => { SET.shake = e.target.checked; setSave(); };
 $('setFlash').checked = SET.flash; $('setFlash').onchange = e => { SET.flash = e.target.checked; setSave(); };
 $('openAllBtn').onclick = toggleOpenAll; setTimeout(renderStages, 0);   // after the run log code below has loaded (the first load rebuilds records from it)
-$('briefBtn').onclick = endBrief; $('briefBackBtn').onclick = briefBack; $('pauseBtn').onclick = () => setPause(true); $('resumeBtn').onclick = () => setPause(false); $('muteBtn').onclick = toggleMute;
+$('briefBtn').onclick = () => { goWide(); endBrief(); }; $('briefBackBtn').onclick = briefBack; $('pauseBtn').onclick = () => setPause(true); $('resumeBtn').onclick = () => setPause(false); $('muteBtn').onclick = toggleMute;
 $('sfxVol').value = Math.round(FX.vol * 100); $('sfxVol').oninput = e => { fxSetVol(+e.target.value / 100); sfx(0, 0, 0, 0, 0, 'pickup'); };
 $('musicVol').value = Math.round(MU.vol * 100); $('musicVol').oninput = e => { MU.vol = +e.target.value / 100; try { localStorage.setItem('gildedGateMusic', String(MU.vol)); } catch (err) {} };
 for (const e of [$('musicVol'), $('sfxVol')]) { const fill = () => e.style.setProperty('--v', e.value + '%'); e.addEventListener('input', fill); fill(); }   // the gold part of a volume bar
+// Phones play sideways. Starting a stage fills the screen and holds it in landscape where the browser can (Android); held upright, a card asks to turn it (iPhones cannot be turned by a page).
+const TOUCH = matchMedia('(pointer:coarse)'), UPRIGHT = matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:900px)');
+function goWide() {
+  if (!TOUCH.matches) return; const el = document.documentElement, lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+  if (document.fullscreenElement) { lock(); return; }
+  try { const p = el.requestFullscreen && el.requestFullscreen({ navigationUI: 'hide' }); if (p && p.then) p.then(lock, () => {}); } catch (e) {}
+}
+function turnCheck() { const up = UPRIGHT.matches && !document.body.classList.contains('upright'); $('turn').hidden = !up; if (up && S.mode === 'play') setPause(true); }
+UPRIGHT.addEventListener('change', turnCheck); $('turnBtn').onclick = goWide; $('turnSkip').onclick = () => { document.body.classList.add('upright'); turnCheck(); }; turnCheck();
 const stage = $('stage');
 window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') S.mouse.aim = true; });
 window.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') S.mouse.aim = false; });   // touch play keeps the plain auto-aim
@@ -5131,9 +5149,22 @@ window.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect()
 stage.addEventListener('mousedown', e => { if (e.target && e.target.closest && e.target.closest('button')) return; if (e.button === 0) useItem(0); else if (e.button === 2) useItem(1); });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 $('item0').onclick = () => useItem(0, true); $('item1').onclick = () => useItem(1, true);
-stage.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || S.mode !== 'play' || stick.id !== null || (e.target && e.target.closest && e.target.closest('button'))) return; stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; });
-window.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; const dx = (e.clientX - stick.ox) / 36, dy = (e.clientY - stick.oy) / 36, l = Math.hypot(dx, dy); stick.x = l > 1 ? dx / l : dx; stick.y = l > 1 ? dy / l : dy; });
-const endStick = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } };
+// Touch steering: a thumb put down anywhere, also on the strips beside the picture, is the middle of a pad STICK_R wide. Close to an edge a shorter push outwards is enough,
+// and the middle follows the thumb inwards until there is full room on both sides.
+const STICK_R = 36, pad = $('pad');
+const stickMid = (o, v, size) => { const m = STICK_R + 8; return o < m ? Math.max(o, Math.min(m, v - STICK_R)) : o > size - m ? Math.min(o, Math.max(size - m, v + STICK_R)) : o; };
+const stickPush = (o, v, size) => (v - o) / Math.min(STICK_R, Math.max(8, (v < o ? o : size - o) - 4));
+const stickTo = e => {
+  stick.ox = stickMid(stick.ox, e.clientX, innerWidth); stick.oy = stickMid(stick.oy, e.clientY, innerHeight);
+  const dx = stickPush(stick.ox, e.clientX, innerWidth), dy = stickPush(stick.oy, e.clientY, innerHeight), l = Math.hypot(dx, dy), k = l > 1 ? 1 / l : 1; stick.x = dx * k; stick.y = dy * k;
+  pad.style.left = stick.ox + 'px'; pad.style.top = stick.oy + 'px'; pad.firstChild.style.transform = 'translate(' + stick.x * STICK_R + 'px,' + stick.y * STICK_R + 'px)';
+};
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || S.mode !== 'play' || S.paused || stick.id !== null || (e.target && e.target.closest && e.target.closest('button,.screen,#turn'))) return;
+  stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; pad.hidden = false; stickTo(e);
+});
+window.addEventListener('pointermove', e => { if (e.pointerId === stick.id) stickTo(e); });
+const endStick = e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; pad.hidden = true; } };
 window.addEventListener('pointerup', endStick); window.addEventListener('pointercancel', endStick);
 const db = $('dashBtn'); db.addEventListener('pointerdown', e => { e.preventDefault(); K.dash = 1; }); db.addEventListener('pointerup', () => { K.dash = 0; }); db.addEventListener('pointercancel', () => { K.dash = 0; });
 
