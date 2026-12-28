@@ -407,7 +407,9 @@ button.rib:hover{--rc:#ffe39a;background:none}button.rib:focus-visible{outline:c
 #draftScreen .card .pr{position:absolute;left:calc(var(--p)*20);bottom:calc(var(--p)*58);margin:0;padding:0;font-size:calc(var(--p)*64);font-weight:700;line-height:1;color:#ffe39a;text-shadow:0 calc(var(--p)*3) 0 rgba(0,0,0,.4)}
 #draftScreen .card.poor .pr{color:#ff8d94}#draftScreen .card.poor .cl::after{filter:brightness(.6)}#draftScreen .card.poor .scic{opacity:.75}
 #draftScreen .card.sold{opacity:1;border:0}#draftScreen .card.sold .cl::after{filter:grayscale(1) brightness(.45)}#draftScreen .card.sold .cl{background:#7d6f86}#draftScreen .card.sold .scic{opacity:.35}#draftScreen .card.sold .pr{font-size:calc(var(--p)*36);color:#d8cbe0}#draftScreen .card.sold .nm,#draftScreen .card.sold .ds,#draftScreen .card.sold .tag{color:#a99bb3}
-#draftScreen .card::before{content:attr(data-key);position:absolute;left:calc(var(--p)*-9);top:calc(var(--p)*-10);z-index:2;font:700 calc(var(--p)*24)/1 var(--text);padding:calc(var(--p)*4) calc(var(--p)*10);color:#2a1608;background:var(--parch);border:calc(var(--p)*3) solid var(--trim)}#draftScreen .card.sold::before{display:none}
+#draftScreen .card::before{content:attr(data-key);position:absolute;left:calc(var(--p)*-9);top:calc(var(--p)*-10);z-index:2;font:700 calc(var(--p)*24)/1 var(--text);padding:calc(var(--p)*4) calc(var(--p)*10);color:#2a1608;background:var(--parch);border:calc(var(--p)*3) solid var(--trim)}
+#draftScreen .card .tb{position:absolute;left:calc(var(--p)*20);bottom:calc(var(--p)*66);padding:calc(var(--p)*8) calc(var(--p)*16) calc(var(--p)*10);font-size:calc(var(--p)*31);font-weight:700;line-height:1;color:#2a1608;background:#ffd36b;pointer-events:none}#draftScreen .card.sold:hover .tb{background:#ffe9b0}#draftScreen .card.sold{cursor:pointer}
+#draftScreen .card.sold .pr{left:calc(var(--p)*22);right:calc(var(--p)*22);top:calc(var(--p)*68);bottom:auto;padding:calc(var(--p)*9) 0 calc(var(--p)*11);text-align:center;font-size:calc(var(--p)*38);color:var(--cream);background:rgba(163,32,47,.92);transform:rotate(-7deg);z-index:1}
 #draftScreen .card:focus-visible{outline:none}#draftScreen .card:focus-visible .cl{background:#7fd6e0}
 #draftScreen .alone{width:calc(var(--p)*700);font-size:calc(var(--p)*30);margin:calc(var(--p)*60) 0 0 calc(var(--p)*20)}
 #shopBust{position:absolute;left:calc(var(--p)*34);bottom:0;width:calc(var(--p)*290);height:calc(var(--p)*200);overflow:hidden}#shopBust img{position:absolute;max-width:none;height:calc(var(--p)*var(--th));left:calc(var(--p)*var(--tx));top:calc(var(--p)*var(--ty))}
@@ -4302,10 +4304,20 @@ function rollShop() {
   const h = S.hero, pool = cardPool('hero'), picks = pickWeighted(pool, 3, cardWeight);
   if (picks.length === 3 && picks.every(u => schoolOwned(u.dir))) { const out = pool.filter(u => !picks.includes(u) && !schoolOwned(u.dir)); if (out.length) picks[2] = pick(out); }   // always one card from outside your schools
   S.draft.hero = picks.map(u => ({ u, price: cardPrice(u), sold: false }));
-  if (h.pride) { S.draft.comp = []; return; }
+  if (h.pride) { S.draft.comp = []; shopMark(); return; }
   const opts = compOptions().map(o => ({ o })), cards = cardPool('comp').map(u => ({ u })), first = opts.length ? [pick(opts)] : [];
   const rest = pickWeighted([...opts, ...cards].filter(it => it !== first[0]), 3 - first.length, it => it.o ? 2 : cardWeight(it.u));
   S.draft.comp = [...first, ...rest].map(it => it.o ? { o: it.o, price: compPrice(it.o), sold: false } : { u: it.u, price: cardPrice(it.u), sold: false });
+  shopMark();
+}
+// Taking a purchase back (asked for by a friend of Z's): the shop remembers how things stood when its offers appeared. A bought card goes back by restoring that and buying the others
+// again, so any of them can go, in any order. Paying for other offers, or leaving, makes the purchases final.
+function shopMark() { const h = S.hero; S.draft.mark = { gold: S.gold, gate: S.gate, hero: { ...h, ups: { ...h.ups }, dirs: { ...h.dirs } }, comps: S.comps.map(c => [c, { ...c }]), offers: S.draft.comp, buys: S.log && S.log.buys ? S.log.buys.length : 0, got: [] }; }
+function takeBack(it) {
+  const d = S.draft, m = d.mark, h = S.hero, back = (o, was) => { for (const k in o) if (!(k in was)) delete o[k]; return Object.assign(o, was); };
+  S.gold = m.gold; S.gate = m.gate; back(h, m.hero); h.ups = { ...m.hero.ups }; h.dirs = { ...m.hero.dirs }; S.comps = m.comps.map(([c, was]) => back(c, was)); d.comp = m.offers;
+  if (S.log) { if (S.log.buys) S.log.buys.length = m.buys; (S.log.backs = S.log.backs || []).push({ wave: S.wave, id: it.u ? it.u.id : it.o.type }); }
+  const rest = m.got.filter(o => o !== it); it.sold = false; m.got = []; for (const o of rest) take(o);
 }
 function openDraft(bonus) {
   const h = S.hero; S.mode = 'draft'; S.blasts = []; S.orbs = []; S.bullets = []; S.fires = []; S.beams = []; S.hexes = []; S.dark = 0; S.rings = []; S.lobs = []; S.balls = [];
@@ -4327,7 +4339,7 @@ function figure(type) {
 function card(nm, tag, ds, price, state, on, cls) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'card' + (cls ? ' ' + cls : '') + (state ? ' ' + state : ''); b.innerHTML = '<u class="cl"></u><u class="sh"></u>';
   b.style.setProperty('--ns', nm.length <= 12 ? 44 : nm.length <= 14 ? 40 : Math.floor(600 / nm.length)); if (cls && cls.startsWith('c-')) b.appendChild(figure(cls.slice(2)));
-  for (const [c, txt] of [['nm', nm], ['tag', tag], ['ds', ds], ['pr', state === 'sold' ? 'Bought' : String(price)]]) { const sp = document.createElement('span'); sp.className = c; sp.textContent = txt; b.appendChild(sp); }
+  for (const [c, txt] of [['nm', nm], ['tag', tag], ['ds', ds], ['pr', state === 'sold' ? 'Bought' : String(price)], ...(state === 'sold' ? [['tb', 'Take back']] : [])]) { const sp = document.createElement('span'); sp.className = c; sp.textContent = txt; b.appendChild(sp); }
   const sk = cls && cls.startsWith('d-') ? 'sc_' + (cls.slice(2) === 'none' ? 'train' : cls.slice(2)) : null, ic = sk && HD[sk];
   if (ic && HDS2_WHITE) { const c = document.createElement('canvas'); c.width = c.height = 72; c.className = 'scic'; c.getContext('2d').drawImage(HDS2, ic.x, ic.y, ic.w, ic.h, 0, 0, 72, 72); b.appendChild(c); }   // ART TEST: the school's emblem
   b.onclick = on; return b;
@@ -4353,12 +4365,15 @@ function buyCard(u) { const h = S.hero; u.f(h); h.ups[u.id] = (h.ups[u.id] || 0)
 function choose(kind, i) {
   const d = S.draft; if (!d) return;
   const it = d[kind === 'hero' ? 'hero' : 'comp'][i];
-  if (!it || it.sold || S.gold < it.price) { sfx(120, 0.08, 'square', 0.03, 90, 'deny'); return; }
-  S.gold -= it.price; it.sold = true;
+  if (it && it.sold) { if (performance.now() - it.at < 400) return; takeBack(it); renderDraft(); sfx(660, 0.08, 'square', 0.03, 440, 'reroll'); return; }   // a double click is one purchase
+  if (!it || S.gold < it.price) { sfx(120, 0.08, 'square', 0.03, 90, 'deny'); return; }
+  take(it); it.at = performance.now(); renderDraft(); sfx(440, 0.06, 'square', 0.03, 660, 'buy');
+}
+function take(it) {
+  S.gold -= it.price; it.sold = true; S.draft.mark.got.push(it);
   if (it.u) buyCard(it.u);
   else if (it.o.recruit) addComp(it.o.type);
   else { const c = S.comps.find(c => c.type === it.o.type); c.lvl++; c.maxHp = COMP_HP[c.type] * (1 + 0.25 * (c.lvl - 1)); c.hp = c.maxHp; }
-  renderDraft(); sfx(440, 0.06, 'square', 0.03, 660, 'buy');
 }
 function reroll() {
   const d = S.draft; if (!d || S.gold < rerollCost()) return;
@@ -5121,6 +5136,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyQ') useItem(0);
   if (e.code === 'KeyF') useItem(1);
   if (S.mode === 'draft') {
+    if (e.repeat) return;   // a held key buys once
     const n = '123456'.indexOf(e.key);
     if (n >= 0 && n < 3) choose('hero', n); else if (n >= 3) choose('comp', n - 3);
     if (e.code === 'KeyR') reroll();
@@ -5314,7 +5330,7 @@ $('logsBtn').onclick = () => logShare(logRuns(), 'gilded-gate_all-runs_' + new D
 $('shareCopyBtn').onclick = logCopy; $('shareDlBtn').onclick = () => { const c = logShare.cur; if (c) logDownload(c.data, c.name); }; $('shareBackBtn').onclick = () => overlayBack('shareScreen');
 logLink();
 
-window.__g = { useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
