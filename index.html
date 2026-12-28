@@ -71,7 +71,7 @@
   #items{position:absolute;left:1.2cqw;bottom:1.6cqw;display:flex;flex-direction:column;align-items:flex-start;gap:.5cqw;pointer-events:auto}
   #items button{font:inherit;font-size:.82em;color:var(--paper);background:rgba(18,12,26,.82);border:.2cqw solid var(--gold2);padding:.3cqw .8cqw;cursor:pointer;white-space:nowrap}
   #items button.empty{color:#6a6074;border-color:#3d2f4a}
-  #items button{display:flex;align-items:center;gap:.5cqw}#items .icn{width:2.6cqw;height:2.6cqw;margin:-.3cqw 0}#items button.empty .icn{opacity:.35;filter:grayscale(1)}
+  #items button{display:flex;align-items:center;gap:.5cqw;touch-action:none}#items .icn{width:2.6cqw;height:2.6cqw;margin:-.3cqw 0}#items button.empty .icn{opacity:.35;filter:grayscale(1)}
   #dashBtn{position:absolute;right:3cqw;bottom:4cqw;width:13cqw;height:13cqw;border-radius:50%;pointer-events:auto;
     font:inherit;color:var(--paper);background:rgba(18,12,26,.7);border:.3cqw solid var(--gold2);display:none}
   @media (pointer:coarse){#dashBtn{display:block}}
@@ -356,7 +356,7 @@ button.rib:hover{--rc:#ffe39a;background:none}button.rib:focus-visible{outline:c
 #items button::before{left:calc(var(--p)*-9);top:calc(var(--p)*-15);font:700 calc(var(--p)*26)/1 var(--text);padding:calc(var(--p)*5) calc(var(--p)*11);color:#2a1608;background:var(--parch);border:calc(var(--p)*3) solid var(--trim);z-index:2}
 #items button::after{content:"×" attr(data-n);left:calc(var(--p)*12);top:auto;bottom:calc(var(--p)*26);font:700 calc(var(--p)*29)/1 var(--text);color:#ffe39a;text-shadow:0 calc(var(--p)*2) calc(var(--p)*3) #000,0 0 calc(var(--p)*5) #000;z-index:2}
 #items button span{display:none}
-#items button.empty .cl{--c:#2c2433}#items button.empty::after{color:#a99bb3}
+#items button.aiming .cl{--c:#8a5a1e}#items:has(.aiming){opacity:1!important}#items button.empty .cl{--c:#2c2433}#items button.empty::after{color:#a99bb3}
 #itemTip{position:absolute;left:calc(var(--p)*26);bottom:calc(var(--p)*186);padding:calc(var(--p)*9) calc(var(--p)*26) calc(var(--p)*11) calc(var(--p)*16);font-size:calc(var(--p)*26);line-height:1.25;color:var(--cream);background:rgba(27,15,29,.88);border-left:calc(var(--p)*5) solid var(--trim);clip-path:polygon(0 0,100% 0,calc(100% - calc(var(--p)*16)) 100%,0 100%)}
 #itemTip b{color:var(--gilt)}#itemTip div+div{margin-top:calc(var(--p)*3)}
 #roster{position:absolute;right:calc(var(--p)*34);bottom:calc(var(--p)*34);width:auto;margin:0;gap:calc(var(--p)*10);font-size:calc(var(--p)*24)}
@@ -633,7 +633,7 @@ body:has(#briefScreen:not([hidden]),#endScreen:not([hidden]),#epiScreen:not([hid
     <h2 class="rib ttl" id="briefName"></h2><canvas id="briefFace" width="128" height="128" hidden></canvas>
     <div class="side"><p class="lead" id="briefLead"></p>
       <div class="how" id="briefHow"></div>
-      <div class="foot last"><p class="briefKeys"><kbd>WASD</kbd> move, <kbd>Space</kbd> dash (untouchable while dashing), <kbd>Q</kbd> <kbd>F</kbd> or the mouse buttons throw your items at the mouse, <kbd>E</kbd> call the next wave early, <kbd>P</kbd> pause</p><p class="briefKeys touch">Slide your left thumb anywhere to move. The buttons on the right dash (untouchable while dashing) and throw your items.</p><button class="rib cta" id="briefBtn" type="button">Hold the gate</button></div>
+      <div class="foot last"><p class="briefKeys"><kbd>WASD</kbd> move, <kbd>Space</kbd> dash (untouchable while dashing), <kbd>Q</kbd> <kbd>F</kbd> or the mouse buttons throw your items at the mouse, <kbd>E</kbd> call the next wave early, <kbd>P</kbd> pause</p><p class="briefKeys touch">Slide your left thumb anywhere to move. On the right: Dash (untouchable while dashing), and your items. Tap an item for a quick throw, or drag from it to aim.</p><button class="rib cta" id="briefBtn" type="button">Hold the gate</button></div>
     </div>
     <button class="cta alt" id="briefBackBtn" type="button">← Other stages</button>
   </div>
@@ -4119,7 +4119,19 @@ function evade() {   // an attack reached the hero during a dash
   if (h.riposte) h.ripN = h.riposte; if (h.perfect) h.dashT = 0; burst(h.x, h.y - 10, '#7fd6e0', 8); sfx(1500, 0.12, 'triangle', 0.04, 2400, 'evade');
 }
 function throwSpot(tx, ty) { const h = S.hero; let dx = tx - h.x, dy = ty - h.y; const l = Math.hypot(dx, dy); if (l > 150) { dx *= 150 / l; dy *= 150 / l; } return [clamp(h.x + dx, FIELD.x0, FIELD.x1), clamp(h.y + dy, FIELD.y0, FIELD.y1)]; }
-function useItem(slot, auto) {
+// How far a thrown item reaches where it lands (ring while aiming by touch), and which items look for the thickest group when nobody aims them.
+const ITEM_R = { lode: 75, jar: 12, water: 32, grenade: 30, pamphlet: 36, keep: 5, cask: 8 };
+const CROWD = {   // what one foe is worth to the item, 0 = it does nothing to this one
+  lode: e => e.d.immune || e.d.orb ? 0 : 1, grenade: e => e.d.immune || e.d.orb ? 0 : 1, water: () => 1,
+  pamphlet: e => e.type === 'horn' || (e.d.s4 === 'chanter' && e.chant) ? 3 : 1 };
+function crowdSpot(kind) {   // the spot in reach that catches most; on a tie the one closest to the foes' middle
+  const h = S.hero, R = ITEM_R[kind] - 4, L = S.enemies.filter(e => e.hp > 0 && CROWD[kind](e) > 0), b = S.boss, boss = (kind === 'water' || kind === 'grenade') && b.vuln && !b.dead;
+  const at = L.concat(boss ? [b] : []), near = at.filter(e => Math.hypot(e.x - h.x, e.y - h.y) < 150 + R).slice(0, 60); let best = null, bs = 0;
+  const look = (x, y) => { [x, y] = throwSpot(x, y); let n = 0, far = 0; for (const e of near) { const l = Math.hypot(e.x - x, e.y - y); if (l < (e.type === 'horn' && kind === 'pamphlet' ? 20 : R)) { n += e === b ? (kind === 'grenade' ? 1 : b.chan ? 6 : 2) : CROWD[kind](e); far += l; } } const sc = n - far / (1 + near.length) / R * 0.5; if (n && sc > bs) { bs = sc; best = { x, y }; } };
+  for (let i = 0; i < near.length; i++) { look(near[i].x, near[i].y); for (let j = 0; j < i; j++) look((near[i].x + near[j].x) / 2, (near[i].y + near[j].y) / 2); }
+  return best;
+}
+function useItem(slot, auto, at) {
   if (S.mode !== 'play' || S.paused || !(S.inv[slot] > 0)) return;
   if (!STAGE_ITEMS[S.stage][slot]) return;   // stage 5 has a single item
   if (STAGE_ITEMS[S.stage][slot] === 'chain') return useChain(slot);
@@ -4127,9 +4139,10 @@ function useItem(slot, auto) {
   const kind = STAGE_ITEMS[S.stage][slot], h = S.hero; S.inv[slot]--;
   if (kind === 'decoy') { S.decoys.push({ x: h.x, y: h.y, t: 6, face: h.face, lure: true }); burst(h.x, h.y - 10, '#f2ead8', 8); sfx(500, 0.15, 'triangle', 0.04, 250, 'item'); return; }
   let tx, ty;
-  if (S.mouse.seen && !auto) { tx = S.mouse.x; ty = S.mouse.y; }
+  if (at) { tx = at.x; ty = at.y; }
+  else if (S.mouse.seen && !auto) { tx = S.mouse.x; ty = S.mouse.y; }
   else {   // no mouse (touch, or the HUD button): pick a sensible target
-    let tg = kind === 'keep' ? (S.s6 && (S.s6.ess || S.s6.spears[0] || S.enemies.find(e => e.type === 'ram' && e.hp > 0))) || null : kind === 'salt' ? (() => { let best = null; for (const e of S.enemies) if (e.hp > 0 && !e.d.s5 && (!best || e.x < best.x)) best = e; return best ? { x: Math.max(GATE.x + 40, best.x - 20), y: best.y } : null; })() : kind === 'shard' ? { x: uxHead(S.boss), y: FIELD.y0 + 8 } : kind === 'pamphlet' ? S.circles.find(c => c.n > 0) || S.enemies.find(e => e.type === 'horn') : kind === 'cask' ? S.enemies.find(e => e.type === 'cannon') || S.props.find(q => q.alive) : kind === 'jar' ? S.boss : null; if (!tg) tg = nearest(h.x, h.y, 220, true);
+    let tg = kind === 'keep' ? (S.s6 && (S.s6.ess || S.s6.spears[0] || S.enemies.find(e => e.type === 'ram' && e.hp > 0))) || null : kind === 'salt' ? (() => { let best = null; for (const e of S.enemies) if (e.hp > 0 && !e.d.s5 && (!best || e.x < best.x)) best = e; return best ? { x: Math.max(GATE.x + 40, best.x - 20), y: best.y } : null; })() : kind === 'shard' ? { x: uxHead(S.boss), y: FIELD.y0 + 8 } : CROWD[kind] ? crowdSpot(kind) : kind === 'cask' ? S.enemies.find(e => e.type === 'cannon') || S.props.find(q => q.alive) : kind === 'jar' ? S.boss : null; if (!tg) tg = nearest(h.x, h.y, 220, true);
     tx = tg ? tg.x : h.x + 70 * h.face; ty = tg ? tg.y : h.y;
   }
   [tx, ty] = throwSpot(tx, ty);
@@ -4224,7 +4237,14 @@ function drawItemsAir(t) {   // things in flight, and the aiming reticle
     const x = x0 + (th.x1 - x0) * u, y = y0 + (th.y1 - y0) * u - Math.sin(u * Math.PI) * 26; ringCirc(ctx, th.x1, th.y1, 5, '#f2ead8', 0.5); ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); drawItemIcon(th.kind, 0, 5); ctx.restore(); }
   if (h.ripN > 0) ringCirc(ctx, h.x, h.y - 10, 11 + Math.sin(t * 14), '#7fd6e0', 0.85);
   const mine = STAGE_ITEMS[S.stage] || [];
-  if (S.mouse.seen && S.mode === 'play' && mine.some((k, i) => !['decoy', 'chain', 'medal', 'bell'].includes(k) && S.inv[i] > 0)) {
+  const ta = touchSpot(); if (ta) {   // aiming by touch: the line, the spot, and how far the item reaches there
+    const kind = mine[aim.slot], R = ITEM_R[kind] * (kind === 'grenade' && h.volatile ? 1.6 : 1), round = (r, col, w, a) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(ta.x, ta.y, r, 0, Math.PI * 2); ctx.stroke(); };
+    ctx.save(); for (const [col, w, a] of [['#1a0e1d', 2.6, 0.5], ['#ffe39a', 1.2, 0.95]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.globalAlpha = a; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(h.x, h.y - 10); ctx.lineTo(ta.x, ta.y); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.fillStyle = '#ffe39a';
+    if (kind === 'salt') { const y = clamp(ta.y, FIELD.y0 + 30, FIELD.y1 - 30); ctx.globalAlpha = 0.6; ctx.fillRect(ta.x - 2, y - 30, 4, 60); }
+    else if (R > 5) { ctx.globalAlpha = 0.13; ctx.beginPath(); ctx.arc(ta.x, ta.y, R, 0, Math.PI * 2); ctx.fill(); round(R, '#1a0e1d', 2.4, 0.4); round(R, '#ffe39a', 1.1, 0.8); }
+    round(6, '#1a0e1d', 3, 0.7); round(6, '#ffe39a', 1.5, 1); ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(ta.x, ta.y, 1.6, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  } else if (S.mouse.seen && S.mode === 'play' && mine.some((k, i) => !['decoy', 'chain', 'medal', 'bell'].includes(k) && S.inv[i] > 0)) {
     const [tx, ty] = throwSpot(S.mouse.x, S.mouse.y); ctx.strokeStyle = '#f2ead8'; ctx.globalAlpha = 0.25; ctx.lineWidth = 0.5; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(h.x, h.y - 10); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
     ringCirc(ctx, tx, ty, 5, '#f2ead8', 0.9); ctx.fillStyle = '#f2ead8'; ctx.fillRect(snap(tx) - 0.5, snap(ty) - 0.5, 1, 1);
   }
@@ -5144,11 +5164,29 @@ function turnCheck() { const up = UPRIGHT.matches && !document.body.classList.co
 UPRIGHT.addEventListener('change', turnCheck); $('turnBtn').onclick = goWide; $('turnSkip').onclick = () => { document.body.classList.add('upright'); turnCheck(); }; turnCheck();
 const stage = $('stage');
 window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') S.mouse.aim = true; });
-window.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') S.mouse.aim = false; });   // touch play keeps the plain auto-aim
-window.addEventListener('mousemove', e => { const r = cv.getBoundingClientRect(); if (!r.width) return; S.mouse.x = (e.clientX - r.left) / r.width * W; S.mouse.y = (e.clientY - r.top) / r.height * H; S.mouse.seen = true; S.mouse.mt = S.time; });
-stage.addEventListener('mousedown', e => { if (e.target && e.target.closest && e.target.closest('button')) return; if (e.button === 0) useItem(0); else if (e.button === 2) useItem(1); });
+// A phone reports a quick tap as a mouse click as well: those must neither aim nor throw.
+let fingerT = -1e9; const finger = e => { if (e.pointerType !== 'mouse') fingerT = performance.now(); }, byFinger = () => performance.now() - fingerT < 1000;
+window.addEventListener('pointerup', finger, true); window.addEventListener('pointercancel', finger, true);
+window.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') { finger(e); S.mouse.aim = S.mouse.seen = false; } }, true);   // touch play keeps the plain auto-aim
+window.addEventListener('mousemove', e => { if (byFinger()) return; const r = cv.getBoundingClientRect(); if (!r.width) return; S.mouse.x = (e.clientX - r.left) / r.width * W; S.mouse.y = (e.clientY - r.top) / r.height * H; S.mouse.seen = true; S.mouse.mt = S.time; });
+stage.addEventListener('mousedown', e => { if (byFinger()) return; if (e.target && e.target.closest && e.target.closest('button')) return; if (e.button === 0) useItem(0); else if (e.button === 2) useItem(1); });
 stage.addEventListener('contextmenu', e => e.preventDefault());
-$('item0').onclick = () => useItem(0, true); $('item1').onclick = () => useItem(1, true);
+// The item buttons by touch: a tap throws by itself, a drag aims. The pull away from the button, AIM_R long at most, is the throw's 150 units from her; back on the button cancels.
+const AIM_DEAD = 16, AIM_R = 62; let aim = null, noClick = -1e9;
+const aimThrown = slot => !['decoy', 'chain', 'medal', 'bell'].includes(STAGE_ITEMS[S.stage][slot]);
+function touchSpot() {
+  if (!aim || !aim.on || S.mode !== 'play' || !aimThrown(aim.slot)) return null;
+  const room = (o, d, size) => Math.min(AIM_R, Math.max(20, (d < 0 ? o : size - o) - AIM_DEAD - 4)), l = Math.hypot(aim.dx, aim.dy), k = (l - AIM_DEAD) / l; if (k <= 0) return null;   // less room towards an edge: a shorter pull is enough
+  let x = aim.dx * k / room(aim.ox, aim.dx, innerWidth), y = aim.dy * k / room(aim.oy, aim.dy, innerHeight); const m = Math.max(1, Math.hypot(x, y)); const [tx, ty] = throwSpot(S.hero.x + x / m * 150, S.hero.y + y / m * 150); return { x: tx, y: ty };
+}
+function aimEnd() { if (aim) aim.el.classList.remove('aiming'); aim = null; }
+for (const slot of [0, 1]) {
+  const el = $('item' + slot); el.onclick = () => { if (performance.now() < noClick) return; useItem(slot, true); };
+  el.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || aim || S.mode !== 'play' || S.paused || !(S.inv[slot] > 0)) return; aim = { slot, el, id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0, on: false }; el.classList.add('aiming'); });
+}
+window.addEventListener('pointermove', e => { if (!aim || e.pointerId !== aim.id) return; aim.dx = e.clientX - aim.ox; aim.dy = e.clientY - aim.oy; if (Math.hypot(aim.dx, aim.dy) > AIM_DEAD) aim.on = true; });
+window.addEventListener('pointerup', e => { if (!aim || e.pointerId !== aim.id) return; noClick = performance.now() + 500; const at = touchSpot(), a = aim; aimEnd(); if (at) useItem(a.slot, true, at); else if (!a.on || (!aimThrown(a.slot) && Math.hypot(a.dx, a.dy) < 44)) useItem(a.slot, true); });
+window.addEventListener('pointercancel', e => { if (aim && e.pointerId === aim.id) aimEnd(); });
 // Touch steering: a thumb put down anywhere, also on the strips beside the picture, is the middle of a pad STICK_R wide. Close to an edge a shorter push outwards is enough,
 // and the middle follows the thumb inwards until there is full room on both sides.
 const STICK_R = 36, pad = $('pad');
@@ -5276,7 +5314,7 @@ $('logsBtn').onclick = () => logShare(logRuns(), 'gilded-gate_all-runs_' + new D
 $('shareCopyBtn').onclick = logCopy; $('shareDlBtn').onclick = () => { const c = logShare.cur; if (c) logDownload(c.data, c.name); }; $('shareBackBtn').onclick = () => overlayBack('shareScreen');
 logLink();
 
-window.__g = { friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
