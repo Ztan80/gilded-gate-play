@@ -644,7 +644,7 @@ function halbLook(c, L, t, dt) {   // what the pictures need to remember: when h
   L.ox += ((d < 18 && !c.ko ? -HALB.back * L.face : 0) - L.ox) * (1 - Math.exp(-dt / 0.07));   // the rules put him right on his foe
   if (S.wave !== L.wave) { L.wave = S.wave; if (S.wave > 0 && S.hero.holdLine && !c.ko && up && !L.go && !f && L.lv <= 0) L.stamp = t; } if (L.go || f) L.stamp = -9;   // Hold the Line: he announces himself when a wave begins
   if (up) L.lv = L.go || f || busy ? Math.min(1, L.lv + dt / 0.14) : L.calm > 0.8 ? Math.max(0, L.lv - dt / 0.22) : L.lv;
-  const face = busy ? L.face : L.foe || L.wi ? (f.x < c.x ? -1 : 1) : c.face; if (face === L.face) L.turn = 0; else if ((L.turn += dt) > 0.06) { L.face = face; L.turn = 0; }
+  const face = busy || L.wi && !f ? L.face : L.foe || L.wi ? (f.x < c.x ? -1 : 1) : c.face; if (face === L.face) L.turn = 0; else if ((L.turn += dt) > 0.06) { L.face = face; L.turn = 0; }
 }
 function halbPose(c, t) {   // which picture he shows
   const L = c.look, k = (a, i) => HB_AT[a] + i, loop = (e, fps, n) => Math.floor(e * fps + 1e-6) % n; let e = t - L.fell;
@@ -4916,12 +4916,15 @@ function hud() {
   } else el.hidden = true;
 }
 
-let last = 0;
+let last = 0; const drawErrs = new Set();
+function drawAll() {   // an error while drawing costs one picture, never the run (on 2026-12-28 one froze the game for good)
+  try { render(); } catch (e) { for (let i = 0; i < 20; i++) ctx.restore(); if (!drawErrs.has(e.message)) { drawErrs.add(e.message); console.error('drawing failed', e); } }
+}
 function frame(ts) {
+  requestAnimationFrame(frame);   // first, so that the game goes on whatever happens below
   const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
   if (S.mode === 'play' && !S.paused) { if (S.hitStop > 0) S.hitStop -= dt; else update(dt); } else if (S.mode !== 'play') { S.time += dt; updParts(dt); }
-  updTaunt(dt); render(); hud(); musicTick();
-  requestAnimationFrame(frame);
+  updTaunt(dt); drawAll(); hud(); musicTick();
 }
 
 /* ---------- Input ---------- */
@@ -5090,7 +5093,7 @@ $('logsBtn').onclick = () => logShare(logRuns(), 'gilded-gate_all-runs_' + new D
 $('shareCopyBtn').onclick = logCopy; $('shareDlBtn').onclick = () => { const c = logShare.cur; if (c) logDownload(c.data, c.name); }; $('shareBackBtn').onclick = () => overlayBack('shareScreen');
 logLink();
 
-window.__g = { halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroHD, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroHD, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
