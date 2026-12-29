@@ -146,15 +146,12 @@
   .quip{color:#c9a3d8;margin:.8em 0 .2em;min-height:1.4em}
   .quip::before{content:attr(data-who);color:var(--muted)}
   #bossBar .track{position:relative}
-  #bossBar #bossFloor{position:absolute;top:-.35cqw;bottom:-.35cqw;height:auto;width:.4cqw;margin-left:-.2cqw;background:#fff;box-shadow:0 0 0 .15cqw #000}
   #bossBar.seg #bossFill{background:#c23a4a}
   #bossBar.seg .track{position:relative}
-  #bossBar.seg8 .track::after{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - .3cqw),#000 calc(12.5% - .3cqw),#000 12.5%) !important}
   #bossBar.seg8 #bossFill{background:#c9962e}
   #bossBar.holy #bossFill{background:#f0dc8c}
   #bossBar.curse #bossFill{background:#7fb04a}
   #bossBar.void #bossFill{background:#c9c2e0}
-  #bossBar.seg .track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - .3cqw),#000 calc(10% - .3cqw),#000 10%)}
   #titleScreen{background:radial-gradient(ellipse at 50% 45%,rgba(14,8,20,.42),rgba(10,6,14,.86) 75%);container-type:size;padding:0}
   .menu{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;position:relative}
   .menu h1{margin:0;font-size:min(7.4cqw,13cqh);line-height:1;color:#f0c264;text-shadow:0 .4cqh 0 #6b4a12,.35cqw .8cqh 0 #000,0 0 3cqw rgba(240,194,100,.35)}
@@ -342,9 +339,10 @@ button.rib:hover{--rc:#ffe39a;background:none}button.rib:focus-visible{outline:c
 #bossBar .track{margin:0;position:relative;box-sizing:border-box;height:calc(var(--p)*50);border:0;outline:0;padding:calc(var(--p)*4) calc(var(--p)*9) calc(var(--p)*4) calc(var(--p)*4);--s:calc(var(--p)*28);background:var(--trim);clip-path:polygon(0 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
 #bossBar .track::before{content:"";position:absolute;inset:calc(var(--p)*4) calc(var(--p)*8) calc(var(--p)*4) calc(var(--p)*4);background:#160c18;clip-path:polygon(0 0,100% 0,calc(100% - calc(var(--p)*25)) 100%,0 100%)}
 #bossBar #bossFill{position:relative;clip-path:polygon(0 0,100% 0,calc(100% - calc(var(--p)*25)) 100%,0 100%);background-image:linear-gradient(rgba(255,255,255,.25),transparent 45%)!important}
-#bossBar.seg .track::after{inset:calc(var(--p)*4) calc(var(--p)*9) calc(var(--p)*4) calc(var(--p)*4);transform:skewX(-30deg);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - calc(var(--p)*5)),#160c18 calc(10% - calc(var(--p)*5)),#160c18 10%)}
-#bossBar.seg8 .track::after{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(12.5% - calc(var(--p)*5)),#160c18 calc(12.5% - calc(var(--p)*5)),#160c18 12.5%)!important}
-#bossBar #bossFloor{top:calc(var(--p)*4);bottom:calc(var(--p)*4);width:calc(var(--p)*8);margin-left:calc(var(--p)*-4);transform:skewX(-30deg);box-shadow:0 0 0 calc(var(--p)*2) #160c18;z-index:2}
+/* the marks share the fill's box and its slanted end: a mark at 70% lies exactly where the fill ends at 70% */
+#bossMarks{position:absolute;inset:calc(var(--p)*4) calc(var(--p)*9) calc(var(--p)*4) calc(var(--p)*4)}
+#bossMarks i{position:absolute;top:0;bottom:0;height:auto;width:calc(var(--p)*5);margin-left:calc(var(--p)*-2.5);background:#160c18;transform:skewX(-30.76deg);transform-origin:top}
+#bossMarks #bossFloor{width:calc(var(--p)*8);margin-left:calc(var(--p)*-4);background:#fff;box-shadow:0 0 0 calc(var(--p)*2) #160c18}
 #bossName{left:calc(var(--p)*12);top:auto;bottom:calc(var(--p)*56);font-size:calc(var(--p)*52);color:#ffe39a;text-shadow:0 calc(var(--p)*3) 0 #1a0f14,0 0 calc(var(--p)*12) #1a0f14}
 #bossFace{left:calc(var(--p)*-180);top:auto;bottom:calc(var(--p)*-36);width:calc(var(--p)*168);height:calc(var(--p)*176);border:0;background:none;box-shadow:none;filter:drop-shadow(0 calc(var(--p)*8) calc(var(--p)*6) rgba(0,0,0,.5))}
 #bossFace .cl{--k:calc(var(--p)*30)}#bossFace .pic{position:absolute;inset:0 0 calc(var(--p)*9) 0;clip-path:polygon(0 calc(var(--p)*-46),100% calc(var(--p)*-46),100% calc(100% - calc(var(--p)*30)),0 100%)}
@@ -601,7 +599,7 @@ body:has(#briefScreen:not([hidden]),#endScreen:not([hidden]),#epiScreen:not([hid
       <button id="muteBtn" class="plate ib" type="button" title="Sound (M)" aria-label="Sound"><svg viewBox="0 0 22 22" class="on"><path d="M3 8h4l5-4v14l-5-4H3z" fill="#f0c264"/><path d="M15 7a6 6 0 0 1 0 8M17.5 4.5a10 10 0 0 1 0 13" stroke="#f0c264" stroke-width="2" fill="none"/></svg><svg viewBox="0 0 22 22" class="off"><path d="M3 8h4l5-4v14l-5-4H3z" fill="#8a7c6a"/><path d="M15 8l6 6M21 8l-6 6" stroke="#d2384f" stroke-width="2.2"/></svg></button>
       <button id="pauseBtn" class="plate ib" type="button" title="Pause (P)" aria-label="Pause"><svg viewBox="0 0 22 22"><rect x="5" y="4" width="4" height="14" fill="#f0c264"/><rect x="13" y="4" width="4" height="14" fill="#f0c264"/></svg></button>
     </div>
-    <div id="bossBar" hidden><div id="bossFace"><span class="cl"></span><div class="pic"><img alt=""></div></div><span id="bossName">Marquise de Cendre</span><div class="track"><i id="bossFill"></i><i id="bossFloor" hidden></i></div></div>
+    <div id="bossBar" hidden><div id="bossFace"><span class="cl"></span><div class="pic"><img alt=""></div></div><span id="bossName">Marquise de Cendre</span><div class="track"><i id="bossFill"></i><div id="bossMarks"><div></div><i id="bossFloor" hidden></i></div></div></div>
     <div id="hint" hidden></div>
     <div id="taunt" hidden><i id="tauntFace"></i><span id="tauntText"></span></div>
     <div id="banner" hidden><canvas id="bannerFace" width="128" height="128" hidden></canvas><div><b id="bannerBig"></b><span id="bannerSmall"></span></div></div>
@@ -1848,10 +1846,27 @@ function pieceDamage(b, amt, fx, endWin) {
   }
   if (capped && b.share <= 0.01) endWin();
 }
-function shareFloor(b) {   // the boss bar's fill once this wave's share is spent (the white mark)
-  const [arr, idx, base] = PIECE[S.stage], P = base(); let s = b.share, cur = 0;
+function shareFloor(b, s = b.share) {   // the boss bar's fill once this much of his health (this wave's share) is spent
+  const [arr, idx, base] = PIECE[S.stage], P = base(); let cur = 0;
   for (let i = b[idx]; i < P.length; i++) { const take = Math.min(s, b[arr][i]); s -= take; cur += (b[arr][i] - take) / P[i]; }
   return cur / P.length;
+}
+function bossMarks() {   // the marks on the boss bar: now = how far this wave (or fit of temper) lets it fall, next = the same for each one to come if this one is spent in full
+  const b = S.boss, n = S.wave, out = { now: 0, next: [] }; if (b.dead) return out;
+  if (S.stage === 1) { if (b.rage) { let f = out.now = b.rage.floor / b.maxHp; for (let r = b.rages + 1; r < SLICES.length; r++) out.next.push(f -= SLICES[r]); } }
+  else if (S.stage === 2 || S.stage === 6) {
+    if (S.stage === 6 && S.s6.key) return out; const left = S.stage === 2 ? b.segHp : S.s6.chunk; if (left > 0) out.now = (FINAL - n) / FINAL;
+    for (let k = n + 1; k < FINAL; k++) out.next.push((FINAL - k) / FINAL);
+  } else if (n < FINAL) {
+    let s = b.hard || b.exalt ? 0 : Math.max(0, b.share || 0); if (s > 0.01) out.now = shareFloor(b, s);
+    for (let k = n + 1; k < FINAL; k++) out.next.push(shareFloor(b, s += waveShare(k)));
+  }
+  out.next = out.next.filter(f => f > 0.004); return out;
+}
+let MARK_KEY = '';
+function drawBossMarks() {
+  const m = bossMarks(), pc = f => (100 * f).toFixed(2) + '%', fl = $('bossFloor'), on = m.now > 0.004, key = (on ? pc(m.now) : '-') + '|' + m.next.map(pc).join(); if (key === MARK_KEY) return; MARK_KEY = key;
+  fl.hidden = !on; if (on) fl.style.left = pc(m.now); fl.previousElementSibling.innerHTML = m.next.map(f => '<i style="left:' + pc(f) + '"></i>').join('');
 }
 function damage(e, amt, force) {
   const h = S.hero, b = S.boss;
@@ -5484,8 +5499,7 @@ function hud() {
         for (const c of company()) { const d = document.createElement('span'); d.className = 'chip' + (c.ko ? ' ko' : ''); d.title = CT[c.type].name + ' ' + ROMAN[c.lvl] + (c.ko ? ' (down)' : '');
           const cv = document.createElement('canvas'); cv.width = cv.height = 96; chipFace(cv, c.type); d.appendChild(cv); const b = document.createElement('b'); b.textContent = ROMAN[c.lvl]; if (c.lvl > 1) d.appendChild(b); r.appendChild(d); } } }
     $('bossBar').hidden = S.stage >= 2 ? b.dead : !(b.vuln && !b.dead);
-    const fl = $('bossFloor'); if (S.stage < 3 || S.stage > 5) fl.hidden = !(S.stage === 1 && b.rage);
-    if (S.stage === 1) { $('bossName').textContent = b.rage ? 'Marquise de Cendre  ·  her fit lasts 0:' + String(Math.ceil(b.rage.t)).padStart(2, '0') : 'Marquise de Cendre'; if (b.rage) fl.style.left = pct(b.rage.floor / b.maxHp); }
+    if (S.stage === 1) { $('bossName').textContent = b.rage ? 'Marquise de Cendre  ·  her fit lasts 0:' + String(Math.ceil(b.rage.t)).padStart(2, '0') : 'Marquise de Cendre'; }
   }
   if (S.stage === 6) $('bossFill').style.width = pct(s6Health());
   else if (S.stage === 5) $('bossFill').style.width = pct(uxHealth());
@@ -5493,10 +5507,7 @@ function hud() {
   else if (S.stage === 3) $('bossFill').style.width = pct(vicHealth());
   else if (S.stage === 2) $('bossFill').style.width = pct(((FINAL - S.wave) + b.segHp / b.segMax) / FINAL);
   else if (b.vuln) $('bossFill').style.width = pct(b.hp / b.maxHp);
-  if (S.stage >= 3 && S.stage <= 5) {   // the white mark: how far this wave's share reaches
-    const fl = $('bossFloor'), on = S.wave < FINAL && !S.boss.dead && !S.boss.hard && !S.boss.exalt && S.boss.share > 0.01;
-    if (fl.hidden === on) fl.hidden = !on; if (on) fl.style.left = pct(shareFloor(S.boss));
-  }
+  drawBossMarks();
   { const h = S.hero, low = S.mode === 'play' && h.hp > 0 && h.hp < h.maxHp * 0.3 ? 0.42 + 0.16 * Math.sin(S.time * 5) : 0;   // red at the edges: a flash when hit, a pulse when low
     if (S.hurtV > 0 && !S.paused) S.hurtV = Math.max(0, S.hurtV - 1 / 40); const v = Math.max(S.hurtV || 0, low); $('hurtVig').style.opacity = v.toFixed(2); }
   {   // what an item does: for 12 seconds after it is first held, or while the mouse is on it
@@ -5762,7 +5773,7 @@ $('logsBtn').onclick = () => logShare(logRuns(), 'gilded-gate_all-runs_' + new D
 $('shareCopyBtn').onclick = logCopy; $('shareDlBtn').onclick = () => { const c = logShare.cur; if (c) logDownload(c.data, c.name); }; $('shareBackBtn').onclick = () => overlayBack('shareScreen');
 logLink();
 
-window.__g = { hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { bossMarks, hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
