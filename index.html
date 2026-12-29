@@ -1213,9 +1213,9 @@ const ET = {
   bearer:  { hp: 24,  spd: 30, gate: 2,  r: 6, spr: 'penitent', s6: 'bearer' }                     // stage 6: carries pieces to Valter's altar                           // stage 5: walks up to be eaten
 };
 const COST = { ram: 0, sigil: 1, hollow: 2, augur: 0, bearer: 0, cultist: 1, zealot: 2, slinger: 0, troll: 0, offered: 0, penitent: 1, chanter: 0, spear: 0, horn: 0, runner: 1, tin: 2, coil: 5, bombard: 0, sparker: 0, imp: 1, soldier: 2, brute: 5, hexer: 3, rusher: 1, brawler: 2, gunner: 3, cannon: 0 };
-const BOSS_HP = 4200;
+const BOSS_HP = 5500;
 const TEMPER_NEED = [10, 15, 20, 25, 30];              // missed casts needed for each of her five rages
-const SLICES = [0.08, 0.14, 0.20, 0.26, 0.32];          // share of her health each rage can cost her at most
+const SLICES = [0.06, 0.10, 0.15, 0.19, 0.10];          // share of her health each rage can cost her at most; what is left belongs to the final wave
 const RAGE_TIME = 25, GATE_SPELL = 40, GRAND_LOCK = 0.7;   // the grand seal stops following you this long before it lands                  // seconds she stays on the field; gate damage of a channel or a fireball
 /* The 3D Captain (docs/3d-characters.md). Everything here only chooses pictures: b.look never touches the rules. */
 const B3_STRIDE = { walk: 22.5, jog: 48, run: 74, charge: 104 }, B3_SLAM = [0.14, 0.30, 0.42, 0.60, 0.80, 0.92];   // ground covered by one full stride; when each step of the slam ends
@@ -1393,7 +1393,8 @@ const T1 = {
   hit: ["Ha! Did that sting?", "Oh, do try to dodge.", "Crisp on the outside, I see.", "A direct hit. I am an artist."],
   gate: ["A crack! Music to my ears.", "Half a gate. Half a city. Half a hero.", "Knock, knock. Almost through."],
   low: ["You look pale. Paler than me, and I am mostly dead.", "Sit down, chevalier. You have earned a long rest."],
-  phase2: "You have ruffled my lace. Unforgivable!",
+  phase2: "You have ruffled my lace. Unforgivable! Court, to me!",
+  courtDown: ["One simply cannot find good servants.", "Useless, all of you! I shall finish this MYSELF!"],
   draft: [
     "Take your time shopping. My monsters need to stretch.",
     "New toys? Adorable.",
@@ -1622,7 +1623,7 @@ function resetWorld() {
   S.boss = { x: 446, y: 92, hp: BOSS_HP, maxHp: BOSS_HP, temper: 0, rages: 0, rage: null, chan: null, stag: 0, gateT: 0, final: false, p2: 0, lastGate: '', vuln: false, dead: false, phase2: false, atkT: 6, sumT: 5, flash: 0, cast: 0, tx: 446, ty: 92, touch: 0, castT: 1, big: false, chain: 0, tpT: 6 };
   S.fires = []; S.beams = []; S.hexes = []; S.dark = 0; S.flashT = 0;
   S.inv = [1, 1]; S.picks = []; S.throws = []; S.casks = []; S.decoys = []; S.bombs = []; S.dropT = {}; S.holeT = 0; S.gunT = 0; S.gunFire = 0; S.thornT = 0; S.balls = []; S.surgUsed = false;
-  S.omen = null; S.omenSeen = []; S.rest = null; S.holy = false; S.rites = false; S.safe = 0; S.charge = 0; S.port = null; S.salvo = [];
+  S.low = 1; S.omen = null; S.omenSeen = []; S.rest = null; S.holy = false; S.rites = false; S.safe = 0; S.charge = 0; S.port = null; S.salvo = [];
   S.rings = []; S.lobs = []; S.balls = []; S.late = false; S.hintT = 0; S.hintQ = []; S.saidCannon = false;
   S.props = S.stage === 2 ? PROPS2.map(([x, y, kind]) => ({ x, y, kind, alive: true })) : [];
   S.fields = []; S.shells = []; S.siegeSaid = 0;
@@ -1797,7 +1798,7 @@ function startWave(n) {
   else say(T.wave[n - 1] || pick(T.idle), true);
 }
 function spawn(type, x, y) {
-  const d = ET[type], k = 1 + 0.12 * (S.wave - 1);
+  const d = ET[type], k = 1 + 0.12 * (S.wave - 1) + 0.06 * Math.max(0, S.wave - 3);   // health; from wave 4 the hero grows faster, so they do too
   const e = { type, d, x: x == null ? 478 : x, y: y == null ? rand(FIELD.y0 + 8, FIELD.y1 - 4) : y, hp: d.hp * k, maxHp: d.hp * k,
     ty: rand(GATE.y0, GATE.y1), atk: rand(0.3, 1.2), flash: 0, slow: 0, aggro: false, face: -1, walk: rand(0, 6), sieging: false, dead: false };
   if (d.gun) { e.reload = rand(1.5, 3); e.aim = 0; }
@@ -1834,7 +1835,7 @@ function heroTarget(h) {   // the foe nearest the cursor inside the cone; the ne
   return best || base;
 }
 /* Wave share (Z, 2026-11-27): before the final wave, wave n lets you take the size of the boss's n-th piece (plate, halo, chunk),
-   across piece boundaries. Leftovers from earlier waves no longer shrink it, and the earliest kill is still wave 8. */
+   across piece boundaries. Leftovers from earlier waves no longer shrink it. Ten pieces, so no boss falls before the final wave (2026-12-29). */
 const PIECE = { 3: ['plates', 'plate', () => PLATES], 4: ['halos', 'halo', () => HALOS], 5: ['chunks', 'chunk', () => CHUNKS] };
 const waveShare = n => { const P = PIECE[S.stage][2](); return n >= FINAL ? Infinity : P[Math.min(n, P.length) - 1]; };
 function pieceDamage(b, amt, fx, endWin) {
@@ -1853,7 +1854,7 @@ function shareFloor(b, s = b.share) {   // the boss bar's fill once this much of
 }
 function bossMarks() {   // the marks on the boss bar: now = how far this wave (or fit of temper) lets it fall, next = the same for each one to come if this one is spent in full
   const b = S.boss, n = S.wave, out = { now: 0, next: [] }; if (b.dead) return out;
-  if (S.stage === 1) { if (b.rage) { let f = out.now = b.rage.floor / b.maxHp; for (let r = b.rages + 1; r < SLICES.length; r++) out.next.push(f -= SLICES[r]); } }
+  if (S.stage === 1) { if (b.final && !b.phase2) out.now = b.p2 / b.maxHp; if (b.rage) { let f = out.now = b.rage.floor / b.maxHp; for (let r = b.rages + 1; r < SLICES.length; r++) out.next.push(f -= SLICES[r]); } }
   else if (S.stage === 2 || S.stage === 6) {
     if (S.stage === 6 && S.s6.key) return out; const left = S.stage === 2 ? b.segHp : S.s6.chunk; if (left > 0) out.now = (FINAL - n) / FINAL;
     for (let k = n + 1; k < FINAL; k++) out.next.push((FINAL - k) / FINAL);
@@ -1904,9 +1905,10 @@ function damage(e, amt, force) {
     let a = amt * (b.stag > 0 ? 2 : 1);
     if (b.chan) { b.chan.bar -= a; if (b.chan.bar <= 0) breakChannel(); }
     if (b.rage) a = Math.min(a, b.hp - b.rage.floor);   // a rage can only cost her one slice
+    if (b.final && !b.phase2) a = Math.min(a, b.hp - b.p2);   // nothing carries past the moment her court answers
     b.hp -= a; b.flash = 0.08;
     if (b.rage) { if (b.hp <= b.rage.floor + 0.01) { if (b.rage.floor <= 0) { b.hp = 0; b.dead = true; win(); } else endRage(true); } return; }
-    if (!b.phase2 && b.hp < b.p2) { b.phase2 = true; say(T.phase2, true, 'angry'); S.shake = 0.4; }
+    if (b.final && !b.phase2 && b.hp <= b.p2 + 0.01) return callCourt();
     if (b.hp <= 0) { b.dead = true; win(); }
     return;
   }
@@ -2264,7 +2266,8 @@ function drawMarquise(b, t) {
   ctx.restore(); if (op > 0 && op < 1) { ringCirc(ctx, x, y - 30, 14 + 46 * op, '#ff3b4f', 0.9 * (1 - op)); ringCirc(ctx, x, y - 30, 8 + 36 * op, '#ffb46b', 0.6 * (1 - op)); }
   drawHD('m3', fr, x, y, flip, b.flash > 0);
   if (b.chan) { const [px, py] = mqPalm(b), p = 1 - b.chan.t / b.chan.T; for (let k = 0; k < 3; k++) drawFX('fx_spark', px, py, 9 + 10 * p + 3 * Math.sin(t * 23 + k * 2), t * (k % 2 ? -7 : 5) + k, 0.9); }
-  if (!b.vuln) ringCirc(ctx, x, y - 30, 34, ((t * 8) | 0) % 2 ? '#7fd6e0' : '#c9a3d8', 0.5);
+  if (b.court) { const left = b.court.t < 3 && ((t * 8) | 0) % 2 ? 0.4 : 1; fillCirc(ctx, x, y - 30, 37, '#8a45d8', 0.2 * left); ringCirc(ctx, x, y - 30, 37 + Math.sin(t * 4), '#e3c4ff', 0.95 * left); ringCirc(ctx, x, y - 30, 34, '#a45cf0', 0.6 * left); }
+  else if (!b.vuln) ringCirc(ctx, x, y - 30, 34, ((t * 8) | 0) % 2 ? '#7fd6e0' : '#c9a3d8', 0.5);
   if (b.rage || tempHot()) {   // the anger mark over her head
     const cx = x + (flip ? 14 : -14), cy = y - 62 + (((t * 6) | 0) % 2 ? 0 : 0.5); ctx.fillStyle = '#ff3b4f';
     for (const [dx, dy, w, hh] of [[-2.5, -2.5, 2, 1], [-2.5, -2.5, 1, 2], [0.5, -2.5, 2, 1], [1.5, -2.5, 1, 2], [-2.5, 1.5, 2, 1], [-2.5, 0.5, 1, 2], [0.5, 1.5, 2, 1], [1.5, 0.5, 1, 2]]) ctx.fillRect(cx + dx, cy + dy, w, hh);
@@ -2274,6 +2277,27 @@ function drawMarquise(b, t) {
     const w = 34, x0 = b.x - w / 2, y0 = b.y + 5; ctx.fillStyle = '#0a0610'; ctx.fillRect(x0 - 1, y0 - 1, w + 2, 6.5);
     ctx.fillStyle = '#7fd6e0'; ctx.fillRect(x0, y0, w * clamp(b.chan.bar / b.chan.max, 0, 1), 3); ctx.fillStyle = '#ff3b4f'; ctx.fillRect(x0, y0 + 3.5, w * clamp(b.chan.t / b.chan.T, 0, 1), 1);
   }
+}
+const COURT = [['brute', 'soldier', 'soldier'], ['hexer', 'hexer', 'soldier'], ['brute', 'soldier', 'soldier']], COURT_TIME = 12, COURT_GAP = 3.5;
+function callCourt() {   // the final wave, half of what she brought into it gone: she cannot be hurt while her court stands, 12 seconds at most
+  const b = S.boss; b.phase2 = true; b.vuln = false; b.chan = null; b.stag = 0; b.cast = 0; b.chain = 0; b.atkT = 2.5; S.shake = 0.5; S.flashT = 0.1; bossBlink(446, 92, false); say(T.phase2, true, 'angry'); sfx(70, 0.9, 'sawtooth', 0.07, 200, 'roar');
+  b.court = { t: COURT_TIME, at: S.time, came: 0, foes: [] }; courtComes(); bannerMsg('Fell her court!', 'THEY SHIELD HER · ' + COURT_TIME + ' SECONDS', 'final');
+  hint('court', "Her <b>court shields her</b>: violet threads show who. Fell them all, or hold out until the shield fades.");
+}
+function courtComes() {   // three groups, 3.5 seconds apart: a strong company would fell them all at once
+  const c = S.boss.court, n = S.enemies.length; COURT[c.came++].forEach((type, i) => { spawn(type, 408 + 20 * (i % 2) + rand(-5, 5), 128 + 36 * i + rand(-5, 5)); burst(S.enemies[S.enemies.length - 1].x, S.enemies[S.enemies.length - 1].y - 8, '#c98cff', 10); });
+  for (const e of S.enemies.slice(n)) { e.court = true; c.foes.push(e); } sfx(420, 0.35, 'triangle', 0.05, 160, 'blink');
+}
+const courtLeft = () => S.boss.court ? S.boss.court.foes.filter(e => e.hp > 0 && !e.dead) : [];
+const courtN = () => courtLeft().length + COURT.slice(S.boss.court ? S.boss.court.came : 9).flat().length;   // with those still to come
+function updCourt(dt) {
+  const c = S.boss.court; c.t -= dt; if (c.came < COURT.length && c.t <= COURT_TIME - COURT_GAP * c.came) courtComes();
+  if (!courtN()) endCourt(true); else if (c.t <= 0) endCourt(false);
+}
+function endCourt(felled) {
+  const b = S.boss, c = b.court; b.court = null; for (const e of c.foes) e.court = false; if (S.logW) S.logW.court = { t: +(c.at - S.logW.t0).toFixed(1), dur: +(S.time - c.at).toFixed(1), felled };
+  b.vuln = true; b.gateT = 5; b.tpT = 6; b.sumT = 4.5; b.atkT = 2.5; bossBlink(...nearHeroSpot(), true); say(pick(T.courtDown), true, 'angry'); S.shake = Math.max(S.shake, 0.4); sfx(1200, 0.4, 'triangle', 0.07, 200, 'shatter');
+  bannerMsg('Hurt her now!', 'HER SHIELD IS GONE', 'final');
 }
 let CUR_CAST = null;
 function castDone(c, got) {   // called as each seal or lance of a cast resolves; the cast lands if any part of it hurt the hero
@@ -2405,6 +2429,7 @@ function updBoss(dt) {
   if (b.cast > 0 && Math.random() < dt * (b.big ? 70 : 35)) S.parts.push({ x: b.x + rand(-13, 13), y: b.y - rand(0, 14), vx: rand(-6, 6), vy: -rand(50, 90), t: rand(0.3, 0.6), col: pick(['#ff3b4f', '#7b3fa0', '#ffb46b', '#3d0612']) });
   else if (Math.random() < dt * 5) S.parts.push({ x: b.x + rand(-12, 12), y: b.y - rand(0, 6), vx: 0, vy: -rand(30, 50), t: 0.5, col: '#4a2466' });
   if (b.rage) { b.rage.t -= dt; if (b.rage.t <= 0) { endRage(false); return; } }
+  if (b.court) updCourt(dt);
   if (b.stag > 0) { b.stag -= dt; return; }   // staggered by a broken channel: she takes double damage and does nothing
   if (b.chan) {   // planted, pouring a spell into the gate
     b.chan.t -= dt;
@@ -2416,7 +2441,7 @@ function updBoss(dt) {
     return;
   }
   b.atkT -= dt;
-  if (b.atkT <= 0) { bossAttack(false); b.atkT = (b.final ? (b.phase2 ? 1.9 : 2.6) : Math.max(2.3, 5.0 - 0.32 * S.wave) * (b.rage ? 0.85 : 1)) * rand(0.85, 1.15) + (b.big ? 1.2 : 0); }
+  if (b.atkT <= 0) { bossAttack(false); b.atkT = (b.final ? (b.phase2 && !b.court ? 1.9 : 2.6) : Math.max(2.3, 5.0 - 0.32 * S.wave) * (b.rage ? 0.85 : 1)) * rand(0.85, 1.15) + (b.big ? 1.2 : 0); }
   if (b.chain > 0) { b.chain -= dt; if (b.chain <= 0) bossAttack(true); }
   if (b.vuln) {
     const l = Math.hypot(b.tx - b.x, b.ty - b.y);
@@ -2430,7 +2455,7 @@ function updBoss(dt) {
 }
 /* ---------- Stage 2: Captain BrawnMan (prototype) ---------- */
 const PROPS2 = [[150, 96, 'pillar'], [150, 222, 'statue'], [255, 112, 'statue'], [255, 206, 'pillar'], [360, 96, 'pillar'], [360, 222, 'statue']];
-const segHp = n => 200 + 130 * (n - 1);
+const segHp = n => Math.round((200 + 130 * (n - 1)) * (1 + 0.05 * (n - 1)) * (n >= FINAL ? 1.8 : 1));
 function buildWave2(n) {
   let budget = 5 + 4 * n; const q = [], bag = ['rusher', 'rusher', 'rusher', 'brawler']; if (n >= 3) bag.push('brawler');
   while (budget > 0) { let t = pick(bag); if (COST[t] > budget) t = 'rusher'; q.push(t); budget -= COST[t]; }
@@ -2571,7 +2596,7 @@ function updParts(dt) {
 }
 
 /* ---------- Stage 3: the Vicomte de Rouage and his Colossus ---------- */
-const PLATES = [130, 215, 300, 385, 470, 555, 640, 725];   // eight armour plates, each tougher than the last
+const PLATES = [130, 215, 300, 385, 470, 555, 640, 725, 810, 1100];   // ten armour plates, each tougher than the last; the tenth is for the final wave
 const BOMB_BACK = 15;                                        // final wave: seconds after the last bombard dies before a new one rolls in
 const POWER_DOWN = 10;                                      // seconds the Colossus stays shut down once its shield breaks
 const shieldNeed = n => n >= FINAL ? 4 : Math.min(6, 2 + Math.ceil(n / 2));   // electric fields needed to break the shield
@@ -2803,7 +2828,7 @@ function drawVicomte3(b, t) {
 }
 
 /* ---------- Stage 4: High Priestess Celes and her flock ---------- */
-const HALOS = [120, 190, 260, 330, 400, 470, 540, 610];   // eight halos, each brighter than the last; a grounding can put out one at most
+const HALOS = [120, 190, 260, 330, 400, 470, 540, 610, 680, 950];   // ten halos, each brighter than the last, the tenth for the final wave; a grounding can put out one at most
 const CHAIN_NEED = 3, CHAIN_TIME = 20, CHAIN_R = 16;        // chains needed at once to bring her down; seconds one holds; how close to the middle of her light you must stand
 const BOUND_TIME = 9, BOON_GATE = 0.15;                     // seconds she stays down if nobody frees her; share of the gate's full health a boon costs (Z settled on 15%)
 const WRATH_NEED = 10, VERDICT_R = 52;                      // sins she counts before passing a verdict on the hero; its blast radius (as wide as the Marquise's grand seal: too wide to walk out of once it locks)
@@ -3170,7 +3195,7 @@ function drawStage4Air(t) {
 }
 
 /* ---------- Stage 5: Uxxidron the Unspeakable (prototype with stand-in art) ---------- */
-const CHUNKS = [130, 200, 270, 340, 410, 480, 550, 620];    // eight chunks of his health; a choke can take one at most, until the final wave
+const CHUNKS = [130, 200, 270, 340, 410, 480, 550, 620, 690, 950];    // ten chunks of his health, the tenth for the final wave; a choke can take one at most, until the final wave
 const CHOKE_TIME = 8, EAT_TIME = 2.4, MAX_BOULDERS = 4, EDGE = 17;   // EDGE: a resting boulder keeps this far from every edge, so you can always get behind it
 const CLAW_AT = { x: GATE.x + 18, y: GATE.y - 2 };          // final wave: where his claw grips the wall above the gate     // seconds his head lies choking on the plaza; seconds his jaws stay open over a sacrifice; boulders at once
 const uxHealth = () => { const b = S.boss; let cur = 0; CHUNKS.forEach((p, i) => { cur += i < b.chunk ? 0 : b.chunks[i] / p; }); return cur / CHUNKS.length; };
@@ -3679,7 +3704,7 @@ function drawStage5Air(t) {
    Saras, the incomplete avatar of the unknown god, plants spears. Vera, the deceived heroine, cannot be hurt and hunts the hero with
    falling greatswords and a charging line. Lead Vera's strikes onto Saras's spears to break them and stagger Saras; shoot Saras down to
    the end of her chunk; then put the god's exposed essence between you and Vera's charge to end the wave. */
-const CHUNK6 = n => (n >= FINAL ? 600 : 120 + 40 * (n - 1));   // Saras's health per wave
+const CHUNK6 = n => Math.round((n >= FINAL ? 600 : 120 + 40 * (n - 1)) * (1 + 0.05 * (n - 1)));   // Saras's health per wave
 const S6_CHIP = 0.25, STAGGER_T = 6, SPEAR_CUT = 0.2, GAZE_WARN = 1.5, GAZE_T = 2.5, GAZE_EVERY = 40, ESS_T = 15, ESS_HEAL = 0.4, WAVE6_T = 60, MARK_R = 16, LINE_W = 9;
 // final wave: A, the Last Command (Saras binds Vera and turns her on the gate), then B, the Key (Saras forges the god's key; only a freed Vera can stop her)
 const CMD_HP = 1800, PULL_R = 75, VG_SWORD = 16, VG_LINE = 32, RESIST_T = 3, DEFY = 0.05;   // DEFY: what each attack Vera turns on you instead of the gate costs Saras
@@ -4439,6 +4464,8 @@ const OMENS = {
 const PRIZE = {   // what a prize is called in the shop
   gold: r => r.v + ' gold', mend: () => 'gate mended by 120', vigour: () => 'full heal, +10 max HP', card: () => 'a free card', coins: () => 'whatever you catch', rank: () => 'back a rank higher'
 };
+const nightGold = n => 8 + 2 * n, risen = o => o.r.k === 'rank' && !company().some(c => c.type === o.r.who && c.lvl < RANKS);   // no rank left to give (or nobody to give it to): gold
+const prizeText = o => risen(o) ? PRIZE.gold({ v: nightGold(S.wave + 1) }) : PRIZE[o.r.k](o.r);
 const omenText = o => o.id === 'alone' ? 'Your ' + CT[o.r.who].name + ' ' + OMENS.alone.ds : OMENS[o.id].ds;
 const SMALL = new Set(['imp', 'rusher', 'runner', 'penitent', 'cultist', 'sigil']), CHAMP = { 1: 'brute', 2: 'brawler', 3: 'coil', 4: 'spear', 5: 'zealot', 6: 'hollow' };
 const omen = id => !!S.omen && S.omen.id === id;
@@ -4469,7 +4496,7 @@ function omenEnd() {   // the wave is over: the prize
   if (r.k === 'gold') { S.gold += r.v; return '+' + r.v + ' for ' + nm; }
   if (r.k === 'mend') { S.gate = Math.min(GATE.max, S.gate + 120); return nm + ': the gate is mended by 120'; }
   if (r.k === 'vigour') { h.maxHp += 10; h.hp = h.maxHp; return nm + ': full health, and 10 more of it'; }
-  if (r.k === 'rank') { const c = company().find(c => c.type === r.who); if (!c || c.lvl >= RANKS) { const v = 8 + 2 * S.wave; S.gold += v; return '+' + v + ' for ' + nm; }   // promoted in the meantime, or gone
+  if (r.k === 'rank') { const c = company().find(c => c.type === r.who); if (!c || c.lvl >= RANKS) { const v = nightGold(S.wave); S.gold += v; return '+' + v + ' for ' + nm; }   // promoted in the meantime, or gone
     rankUp(c); return 'Your ' + CT[c.type].name + ' is back, with a new trick: ' + CT[c.type].ranks[c.lvl][0] + ' (rank ' + ROMAN[c.lvl] + ')'; }
   return '';
 }
@@ -4668,7 +4695,7 @@ function shopExtras() {   // everything the shop shows besides the cards
   });
   for (const [row, el] of [[d.hero, $('heroCards')], [d.comp, $('compCards')]]) row.forEach((it, i) => { if (!it.sold && !it.price && el.children[i]) el.children[i].classList.add('free'); });
   const O = $('omens'), box = O.lastElementChild; O.hidden = !d.omens.length; box.textContent = '';
-  d.omens.forEach((o, i) => { const b = document.createElement('button'), on = d.omen === i; b.type = 'button'; b.className = 'omen' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on); b.innerHTML = '<svg viewBox="0 0 24 24">' + OMEN_ICON[o.id] + '</svg><kbd>' + (7 + i) + '</kbd><b></b><span></span><em></em>' + (on ? '<s>Taken</s>' : ''); b.children[2].textContent = OMENS[o.id].name; b.children[3].textContent = omenText(o); b.children[4].textContent = 'Prize: ' + PRIZE[o.r.k](o.r); b.onclick = () => chooseOmen(i); box.appendChild(b); });
+  d.omens.forEach((o, i) => { const b = document.createElement('button'), on = d.omen === i; b.type = 'button'; b.className = 'omen' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on); b.innerHTML = '<svg viewBox="0 0 24 24">' + OMEN_ICON[o.id] + '</svg><kbd>' + (7 + i) + '</kbd><b></b><span></span><em></em>' + (on ? '<s>Taken</s>' : ''); b.children[2].textContent = OMENS[o.id].name; b.children[3].textContent = omenText(o); b.children[4].textContent = 'Prize: ' + prizeText(o); b.onclick = () => chooseOmen(i); box.appendChild(b); });
 }
 renderDraft = (f => function renderShop() { f(); shopExtras(); })(renderDraft);
 buyCard = (f => function lesson(u) { const g = gains(u); f(u); if (g && S.draft && S.draft.mark) S.draft.told = lessonLine(u.dir, g); })(buyCard);   // bought: the bonus stays written under the cards
@@ -4718,6 +4745,7 @@ function compOptions() {
   return Object.keys(CT).map(type => { const c = S.comps.find(k => k.type === type); if (!c) return full ? null : { type, recruit: true }; return c.lvl < RANKS ? { type, recruit: false, lvl: c.lvl + 1 } : null; }).filter(Boolean);
 }
 const cardPrice = u => u.price + (u.id === 'mason' ? 0 : 6 * (S.hero.ups[u.id] || 0));
+const noPlace = it => !!(it.o && it.o.recruit && !it.sold && company().length > PLACES);   // the third has just been hired: the other one still on offer has to stay behind
 const compPrice = o => o.recruit ? (company().length < PLACES || schoolN('cmd') >= 2 ? 18 : THIRD) : 12 + 9 * (o.lvl - 1);
 const priceOf = it => it.u ? (S.hero.free > 0 ? 0 : cardPrice(it.u)) : compPrice(it.o);   // looked up again whenever the shop is drawn: a hire can fill the second place, a card can open a bonus
 const schoolOwned = dir => (S.hero.dirs[dir] || 0) > 0;
@@ -4751,7 +4779,7 @@ function takeBack(it) {
   const d = S.draft, m = d.mark, h = S.hero, back = (o, was) => { for (const k in o) if (!(k in was)) delete o[k]; return Object.assign(o, was); };
   S.gold = m.gold; S.gate = m.gate; back(h, m.hero); h.ups = { ...m.hero.ups }; h.dirs = { ...m.hero.dirs }; S.comps = m.comps.map(([c, was]) => back(c, was)); d.comp = m.offers;
   if (S.log) { if (S.log.buys) S.log.buys.length = m.buys; (S.log.backs = S.log.backs || []).push({ wave: S.wave, id: it.u ? it.u.id : it.o.type }); }
-  const rest = m.got.filter(o => o !== it); it.sold = false; m.got = []; for (const o of rest) if (S.gold >= priceOf(o)) take(o); else o.sold = false;   // a price can have changed without it: what no longer fits goes back too
+  const rest = m.got.filter(o => o !== it); it.sold = false; m.got = []; for (const o of rest) if (S.gold >= priceOf(o) && !noPlace(o)) take(o); else o.sold = false;   // a price can have changed without it: what no longer fits goes back too
 }
 function openDraft(bonus) {
   const h = S.hero; S.mode = 'draft'; S.blasts = []; S.orbs = []; S.bullets = []; S.fires = []; S.beams = []; S.hexes = []; S.dark = 0; S.rings = []; S.lobs = []; S.balls = [];
@@ -4782,7 +4810,7 @@ const rerollCost = () => 3 + 2 * S.draft.rerolls;
 function renderDraft() {
   const d = S.draft, h = S.hero, hc = $('heroCards'), cc = $('compCards'), left = S.enemies.filter(e => !e.d.orb).length;
   for (const it of [...d.hero, ...d.comp]) if (!it.sold) it.price = priceOf(it);
-  const st = it => it.sold ? 'sold' : S.gold < it.price ? 'poor' : '';
+  const st = it => it.sold ? 'sold' : S.gold < it.price || noPlace(it) ? 'poor' : '';
   const tag = (u, sold) => (u.tag || SCHOOL[u.dir]) + (u.cap ? ' capstone' : u.id === 'mason' ? ', one-off' : u.max === 1 ? '' : ', rank ' + ROMAN[Math.min(5, (h.ups[u.id] || 0) + (sold ? 0 : 1))]);
   $('draftTitle').innerHTML = 'Wave <b>' + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][S.wave] + '</b>' + (left ? 'is not over' : 'repelled'); bossPic($('shopBust').firstChild, S.stage, 't');
   { const g = $('shopGold'), ic = HD.ic_coin; g.textContent = ''; if (ic && HDS2_WHITE) { const c = document.createElement('canvas'); c.width = 96; c.height = 90; c.getContext('2d').drawImage(HDS2, ic.x, ic.y, ic.w, ic.h, 0, 0, 96, 90); g.appendChild(c); } g.append(String(S.gold)); g.setAttribute('aria-label', S.gold + ' gold'); }
@@ -4791,7 +4819,7 @@ function renderDraft() {
   hc.textContent = ''; cc.textContent = '';
   d.hero.forEach((it, i) => hc.appendChild(card(it.u.name, tag(it.u, it.sold), it.u.desc, it.price, st(it), () => choose('hero', i), 'd-' + it.u.dir)));
   d.comp.forEach((it, i) => { const o = it.o; cc.appendChild(it.u ? card(it.u.name, tag(it.u, it.sold), it.u.desc, it.price, st(it), () => choose('comp', i), 'd-' + it.u.dir)
-    : card(o.recruit ? CT[o.type].name : CT[o.type].ranks[o.lvl][0], o.recruit ? (it.price > 18 && !it.sold ? 'Recruit, third place' : 'Recruit') : CT[o.type].name + ', rank ' + ROMAN[o.lvl], o.recruit ? CT[o.type].join : CT[o.type].ranks[o.lvl][1], it.price, st(it), () => choose('comp', i), 'c-' + o.type)); });
+    : card(o.recruit ? CT[o.type].name : CT[o.type].ranks[o.lvl][0], o.recruit ? noPlace(it) ? 'Your company is full' : (it.price > 18 && !it.sold ? 'Recruit, third place' : 'Recruit') : CT[o.type].name + ', rank ' + ROMAN[o.lvl], o.recruit ? CT[o.type].join : CT[o.type].ranks[o.lvl][1], it.price, st(it), () => choose('comp', i), 'c-' + o.type)); });
   [...hc.children, ...cc.querySelectorAll('.card')].forEach((c, i) => { c.dataset.key = c.parentNode === cc ? i - hc.children.length + 4 : i + 1; });
   if (!d.comp.length) { const p = document.createElement('p'); p.className = 'alone'; p.textContent = h.pride ? 'You swore to fight alone. No one answers your call.' : 'There is no one left to hire.'; cc.appendChild(p); }
   const rb = $('rerollBtn'); rb.textContent = 'Other offers: ' + rerollCost() + ' gold (R)'; rb.disabled = S.gold < rerollCost();
@@ -4804,7 +4832,7 @@ function choose(kind, i) {
   const d = S.draft; if (!d) return;
   const it = d[kind === 'hero' ? 'hero' : 'comp'][i];
   if (it && it.sold) { if (performance.now() - it.at < 400) return; takeBack(it); renderDraft(); sfx(660, 0.08, 'square', 0.03, 440, 'reroll'); return; }   // a double click is one purchase
-  if (!it || S.gold < it.price) { sfx(120, 0.08, 'square', 0.03, 90, 'deny'); return; }
+  if (!it || S.gold < it.price || noPlace(it)) { sfx(120, 0.08, 'square', 0.03, 90, 'deny'); return; }
   take(it); it.at = performance.now(); renderDraft(); sfx(440, 0.06, 'square', 0.03, 660, 'buy');
 }
 function take(it) {
@@ -4892,28 +4920,28 @@ function whyScreen(why) {
 }
 /* ---------- Records, medals and unlock order ---------- */
 // Saved per browser under 'gildedGateProgress': per stage the best wave, clears, best clear time and three medals
-// (clear: hold the gate to the end; gate: clear with the gate at half or more; swift: the boss falls in wave 8, the earliest it can).
+// (clear: hold the gate to the end; gate: clear with the gate at half or more; whole: her health never under half its maximum; it replaced Swift, a win in wave 8, on 2026-12-29).
 // Stages open in order (stage n after clearing n-1); the title's "Open all stages" link lifts that for testers.
 const PROG_KEY = 'gildedGateProgress';
-const MEDALS = [['clear', 'Victor', 'Clear the stage'], ['gate', 'Unbreached', 'Clear it with the gate at half or more'], ['swift', 'Swift', 'Bring the boss down in wave 8']];
-const MEDAL_COL = { clear: ['#d9a441', '#7a5212'], gate: ['#c9d6e0', '#5f6b75'], swift: ['#e07b6a', '#7a2a1f'] };
+const MEDALS = [['clear', 'Victor', 'Clear the stage'], ['gate', 'Unbreached', 'Clear it with the gate at half or more'], ['whole', 'Unscathed', 'Clear it without falling below half health']];
+const MEDAL_COL = { clear: ['#d9a441', '#7a5212'], gate: ['#c9d6e0', '#5f6b75'], whole: ['#e07b6a', '#7a2a1f'] };
 function progLoad() {
   let p = null; try { p = JSON.parse(localStorage.getItem(PROG_KEY) || 'null'); } catch (e) {}
   if (!p || p.v !== 1) {   // first time: rebuild what we can from the saved run logs
     p = { v: 1, open: false, st: {} };
-    try { for (const r of logRuns()) if (r && r.end) progAdd(p, r.stage, r.end.result === 'won', r.end.wave, r.end.time, r.end.gate / GATE.max); } catch (e) {}
+    try { for (const r of logRuns()) if (r && r.end) progAdd(p, r.stage, r.end.result === 'won', r.end.wave, r.end.time, r.end.gate / GATE.max, r.end.low); } catch (e) {}
     progSave(p);
   }
   for (let i = 1; i <= 6; i++) p.st[i] = Object.assign({ best: 0, clears: 0, time: 0, medals: {} }, p.st[i] || {});
   return p;
 }
 function progSave(p) { try { localStorage.setItem(PROG_KEY, JSON.stringify(p)); } catch (e) {} }
-function progAdd(p, st, won, wave, time, gateFrac) {   // returns the medals earned for the first time
+function progAdd(p, st, won, wave, time, gateFrac, low) {   // returns the medals earned for the first time
   const r = p.st[st] = Object.assign({ best: 0, clears: 0, time: 0, medals: {} }, p.st[st] || {}), fresh = [];
   r.best = Math.max(r.best, wave || 0);
   if (won) {
     r.clears++; if (!r.time || time < r.time) r.time = Math.round(time);
-    const got = { clear: true, gate: gateFrac >= 0.5, swift: wave <= 8 };
+    const got = { clear: true, gate: gateFrac >= 0.5, whole: low >= 0.5 };
     for (const [k] of MEDALS) if (got[k] && !r.medals[k]) { r.medals[k] = true; fresh.push(k); }
   }
   return fresh;
@@ -4965,7 +4993,7 @@ function menuSelect(st) {   // unroll that boss's banner and hang the Play ribbo
 function menuPlay() { if (MENU_SEL && stageOpen(progLoad(), MENU_SEL)) { goWide(); startGame(MENU_SEL); } }
 function toggleOpenAll() { const p = progLoad(); p.open = !p.open; progSave(p); renderStages(); }
 function progRecord(won) {   // at the end of a run; fills the end screen's record and any new medals
-  const p = progLoad(), wasShut = S.stage < 6 && !stageOpen(p, S.stage + 1), fresh = progAdd(p, S.stage, won, S.wave, S.time, S.gate / GATE.max); progSave(p);
+  const p = progLoad(), wasShut = S.stage < 6 && !stageOpen(p, S.stage + 1), fresh = progAdd(p, S.stage, won, S.wave, S.time, S.gate / GATE.max, S.low); progSave(p);
   const r = p.st[S.stage];
   $('stBest').textContent = won ? fmtTime(r.time) : r.best; $('stBestLbl').textContent = won ? 'best time' : 'best wave';
   const el = $('endMedals');
@@ -5006,7 +5034,7 @@ function bigBan(id) { const e = $(id); bossPic(e.querySelector('img'), S.stage, 
 function itemPic(k) { const c = document.createElement('canvas'); c.width = c.height = 96; c.className = 'ipic'; const put = () => { const ic = HD['ic_' + k]; if (ic && HDS2_WHITE) c.getContext('2d').drawImage(HDS2, ic.x, ic.y, ic.w, ic.h, 0, 0, 96, 96); else setTimeout(put, 300); }; put(); return c; }
 const BRIEF = {   // the stage briefing: what wins, what hurts, what you carry. It replaces the in-game tips it covers.
   1: { name: 'The Marquise de Cendre', lead: 'She casts from her dais, where nothing can touch her.', hints: ['temper', 'rage', 'channel', 'fireball', 'grandlock', 'items1', 'dash1'],
-    how: ['How to beat her', 'Make her spells <b>miss</b>. Each miss raises her <i>temper</i> (the bar under her). When it fills she comes down to fight: <b>hurt her then</b>. She leaves after losing a slice of health, or when her fit passes.'],
+    how: ['How to beat her', 'Make her spells <b>miss</b>. Each miss raises her <i>temper</i> (the bar under her). When it fills she comes down to fight: <b>hurt her then</b>. She leaves after losing a slice of health, or when her fit passes. In the final wave her <b>court</b> shields her at half: fell it.'],
     watch: ['Watch out for', 'Her <b>fireball</b> crawls to your gate: shoot it down, or dash through it. Her <b>grand seal</b> follows you, then locks: dash out. On the field she <b>channels</b> at the gate: hit her hard to break it.'],
     items: ['Your items', '<b>Holy Water</b> (Q): douses fire, scalds monsters, breaks her channel. <b>Decoy</b> (F): her spells and monsters go for it instead of you.'] },
   2: { name: 'Captain BrawnMan', lead: 'He fights you himself, every wave. Strong, proud, and not very bright.', hints: ['charge', 'slam', 'cannon', 'items2', 'dash1'],
@@ -5230,6 +5258,13 @@ function drawFireball(e, t) {
     ctx.drawImage(e.flash > 0 ? HDS_WHITE : HDS, a.x, a.y, a.w, a.h, -w / 2, -hh / 2, w, hh); ctx.restore(); }
   if (e.hp < e.maxHp) { ctx.fillStyle = '#120c1a'; ctx.fillRect(Math.round(e.x - 7), Math.round(y - 14), 14, 2); ctx.fillStyle = '#ffe36b'; ctx.fillRect(Math.round(e.x - 7), Math.round(y - 14), Math.max(1, Math.round(14 * e.hp / e.maxHp)), 2); }
 }
+function drawCourt(b, t) {   // who shields her: a violet thread to each of them, and a ring under their feet
+  ctx.save(); ctx.lineCap = 'round'; for (const e of courtLeft()) {
+    ringCirc(ctx, e.x, e.y, e.d.r + 5 + Math.sin(t * 5), '#c98cff', 0.9); ringCirc(ctx, e.x, e.y, e.d.r + 2, '#f0dcff', 0.45);
+    ctx.strokeStyle = '#a45cf0'; ctx.globalAlpha = 0.4; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y - 28); ctx.lineTo(e.x, e.y - 8); ctx.stroke();
+    ctx.strokeStyle = '#efd9ff'; ctx.globalAlpha = 0.8; ctx.lineWidth = 0.7; ctx.setLineDash([4, 4]); ctx.lineDashOffset = t * 30; ctx.beginPath(); ctx.moveTo(b.x, b.y - 28); ctx.lineTo(e.x, e.y - 8); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+}
 function drawTemper(b, t) {   // her temper, on the dais under her feet: a bar that fills, and a pip for each rage she has left
   const x0 = 430, y0 = 101, w = 32;
   if (b.rages < 5) {
@@ -5294,7 +5329,8 @@ function render() {
   if (S.stage === 4) drawStage4Ground(t);
   if (S.stage === 5) drawStage5Ground(t);
   if (S.stage === 6) drawStage6Ground(t);
-  if (S.stage === 1 && !b.vuln && !b.dead) drawTemper(b, t);
+  if (S.stage === 1 && !b.vuln && !b.dead && !b.final) drawTemper(b, t);
+  if (S.stage === 1 && b.court) drawCourt(b, t);
   if (S.stage === 1 && b.rage && b.rages < 2 && !b.dead) {   // her first two rages: a bouncing arrow over her head
     const ax = b.x, ay = b.y - 68 - Math.abs(Math.sin(t * 6)) * 5;
     ctx.globalAlpha = 1; ctx.fillStyle = '#1a0d12'; ctx.beginPath(); ctx.moveTo(ax - 9, ay - 11); ctx.lineTo(ax + 9, ay - 11); ctx.lineTo(ax, ay + 1.5); ctx.closePath(); ctx.fill();
@@ -5475,7 +5511,7 @@ function hud() {
     const fc = $('bossFace'); if (fc.dataset.st !== String(S.stage)) { fc.dataset.st = S.stage; bossPic(fc.querySelector('img'), S.stage, 'f'); fc.style.setProperty('--c', BOSS_POS[S.stage].c); }
     $('muteBtn').classList.toggle('muted', !!S.muted); }
   const left = S.spawnQ.length + S.enemies.filter(e => !e.d.orb && !e.d.obj).length, secs = Math.max(0, Math.ceil(S.autoT > 0 ? Math.min(S.waveT, AUTO_CALL - S.autoT) : S.waveT)), call = canCall();   // the countdown shows the automatic call once the plaza is clear
-  const key = S.inv.join() + itemCap() + (S.stage === 6 && S.s6 ? S.s6.phase + (S.s6.key ? Math.round(S.s6.key.p * 100) : '') + (S.s6.resist > 0) + Math.ceil(S.s6.chunk) + (S.s6.ess ? Math.ceil(S.s6.ess.t) : '') + S.late : '') + (b.state === 'choke') + Math.floor((S.hymn || 0) * 20) + (b.bound > 0) + (b.rage ? Math.ceil(b.rage.t) : '-') + '|' + S.stage + '|' + S.late + '|' + S.wave + '|' + left + '|' + b.vuln + '|' + secs + '|' + S.gold + '|' + call + '|' + S.comps.map(c => c.type + c.lvl + c.ko).join(',');
+  const key = S.inv.join() + itemCap() + (S.stage === 6 && S.s6 ? S.s6.phase + (S.s6.key ? Math.round(S.s6.key.p * 100) : '') + (S.s6.resist > 0) + Math.ceil(S.s6.chunk) + (S.s6.ess ? Math.ceil(S.s6.ess.t) : '') + S.late : '') + (b.state === 'choke') + Math.floor((S.hymn || 0) * 20) + (b.bound > 0) + (b.rage ? Math.ceil(b.rage.t) : '-') + (b.court ? courtN() + ':' + Math.ceil(b.court.t) : '') + '|' + S.stage + '|' + S.late + '|' + S.wave + '|' + left + '|' + b.vuln + '|' + secs + '|' + S.gold + '|' + call + '|' + S.comps.map(c => c.type + c.lvl + c.ko).join(',');
   finHud();
   if (key !== S.hudKey) {
     S.hudKey = key;
@@ -5498,15 +5534,15 @@ function hud() {
       if (r.dataset.k !== rk) { r.dataset.k = rk; r.innerHTML = '';
         for (const c of company()) { const d = document.createElement('span'); d.className = 'chip' + (c.ko ? ' ko' : ''); d.title = CT[c.type].name + ' ' + ROMAN[c.lvl] + (c.ko ? ' (down)' : '');
           const cv = document.createElement('canvas'); cv.width = cv.height = 96; chipFace(cv, c.type); d.appendChild(cv); const b = document.createElement('b'); b.textContent = ROMAN[c.lvl]; if (c.lvl > 1) d.appendChild(b); r.appendChild(d); } } }
-    $('bossBar').hidden = S.stage >= 2 ? b.dead : !(b.vuln && !b.dead);
-    if (S.stage === 1) { $('bossName').textContent = b.rage ? 'Marquise de Cendre  ·  her fit lasts 0:' + String(Math.ceil(b.rage.t)).padStart(2, '0') : 'Marquise de Cendre'; }
+    $('bossBar').hidden = S.stage >= 2 ? b.dead : !((b.vuln || b.court) && !b.dead);
+    if (S.stage === 1) { $('bossName').textContent = b.rage ? 'Marquise de Cendre  ·  her fit lasts 0:' + String(Math.ceil(b.rage.t)).padStart(2, '0') : b.court ? 'Marquise de Cendre  ·  shielded by ' + courtN() + ', 0:' + String(Math.ceil(b.court.t)).padStart(2, '0') : 'Marquise de Cendre'; }
   }
   if (S.stage === 6) $('bossFill').style.width = pct(s6Health());
   else if (S.stage === 5) $('bossFill').style.width = pct(uxHealth());
   else if (S.stage === 4) $('bossFill').style.width = pct(celesHealth());
   else if (S.stage === 3) $('bossFill').style.width = pct(vicHealth());
   else if (S.stage === 2) $('bossFill').style.width = pct(((FINAL - S.wave) + b.segHp / b.segMax) / FINAL);
-  else if (b.vuln) $('bossFill').style.width = pct(b.hp / b.maxHp);
+  else if (b.vuln || b.court) $('bossFill').style.width = pct(b.hp / b.maxHp);
   drawBossMarks();
   { const h = S.hero, low = S.mode === 'play' && h.hp > 0 && h.hp < h.maxHp * 0.3 ? 0.42 + 0.16 * Math.sin(S.time * 5) : 0;   // red at the edges: a flash when hit, a pulse when low
     if (S.hurtV > 0 && !S.paused) S.hurtV = Math.max(0, S.hurtV - 1 / 40); const v = Math.max(S.hurtV || 0, low); $('hurtVig').style.opacity = v.toFixed(2); }
@@ -5723,7 +5759,7 @@ function logHealed() { const t = {}; for (const w of S.log.waves) for (const k i
 function logHurtBy() { const by = { boss: 0, minion: 0 }; for (const w of S.log.waves) for (const k in w.heroDmg) by[k.startsWith('boss/') ? 'boss' : 'minion'] += w.heroDmg[k]; return { boss: +by.boss.toFixed(1), minion: +by.minion.toFixed(1) }; }
 function logFinish(result) {
   if (!S.log || S.log.end) return; logWaveEnd(result);
-  S.log.end = { result, wave: S.wave, time: +S.time.toFixed(1), kills: S.kills, gate: +S.gate.toFixed(1), hp: +S.hero.hp.toFixed(1), hurtBy: logHurtBy(), healed: logHealed(), at: new Date().toISOString() };
+  S.log.end = { result, wave: S.wave, time: +S.time.toFixed(1), kills: S.kills, gate: +S.gate.toFixed(1), hp: +S.hero.hp.toFixed(1), low: Math.floor(S.low * 1000) / 1000, hurtBy: logHurtBy(), healed: logHealed(), at: new Date().toISOString() };
   logStore(S.log);
 }
 function logWrap(name, after, before) {   // wrap a game function by name, leaving its own code untouched
@@ -5732,7 +5768,7 @@ function logWrap(name, after, before) {   // wrap a game function by name, leavi
   return w;
 }
 startGame = logWrap('startGame', () => {
-  S.log = { v: 4, game: 'The Gilded Gate', build: '2026-12-28', stage: S.stage, start: new Date().toISOString(), aim: S.mouse.aim ? 'soft' : 'auto', ua: navigator.userAgent, waves: [], end: null };
+  S.log = { v: 4, game: 'The Gilded Gate', build: '2026-12-29', stage: S.stage, start: new Date().toISOString(), aim: S.mouse.aim ? 'soft' : 'auto', ua: navigator.userAgent, waves: [], end: null };
   logWaveStart(); if (S.logW) S.logW.boss0 = 100;   // the bar still shows the previous run here
 }, () => { if (S.log && !S.log.end && S.mode !== 'title') logFinish('abandoned'); });
 toMenu = logWrap('toMenu', null, () => { if (S.log && !S.log.end && (S.mode === 'play' || S.mode === 'draft')) logFinish('abandoned'); });
@@ -5742,7 +5778,7 @@ gameOver = logWrap('gameOver', (pre, why) => { if (S.mode === 'over') logFinish(
 win = logWrap('win', () => { if (S.mode === 'won') logFinish('won'); });
 // the wave record is taken before the hit, so the killing blow is logged too (game over closes the wave inside the call);
 // burning ground (updBlasts without fromBoss) is the boss's, so it is labelled boss/burn
-hurtHero = (f => function logHurt(d, fromBoss, cause) { const h0 = S.hero.hp, w = S.logW; f(d, fromBoss, cause); const lost = h0 - Math.max(0, S.hero.hp); if (lost > 0 && w) { let k = cause || logSrc(); k = fromBoss || HARM_BOSS.has(k) ? 'boss/' + k : k; w.heroDmg[k] = +((w.heroDmg[k] || 0) + lost).toFixed(1); if (S.log && S.log.end) { S.log.end.hurtBy = logHurtBy(); logStore(S.log); } } })(hurtHero);
+hurtHero = (f => function logHurt(d, fromBoss, cause) { const h0 = S.hero.hp, w = S.logW; f(d, fromBoss, cause); S.low = Math.min(S.low, Math.max(0, S.hero.hp) / S.hero.maxHp); const lost = h0 - Math.max(0, S.hero.hp); if (lost > 0 && w) { let k = cause || logSrc(); k = fromBoss || HARM_BOSS.has(k) ? 'boss/' + k : k; w.heroDmg[k] = +((w.heroDmg[k] || 0) + lost).toFixed(1); if (S.log && S.log.end) { S.log.end.hurtBy = logHurtBy(); logStore(S.log); } } })(hurtHero);
 damageGate = (f => function logGate(a, cause) { const g0 = S.gate; f(a, cause); const lost = g0 - Math.max(0, S.gate); if (lost > 0 && S.logW) { const k = cause || logSrc(); S.logW.gateDmg[k] = (S.logW.gateDmg[k] || 0) + lost; } })(damageGate);
 updEnemy = (f => function logUpdEnemy(e, dt) { S.logE = e; const r = f(e, dt); S.logE = null; return r; })(updEnemy);
 updS6 = (f => function logUpdS6(e, dt) { S.logE = e; const r = f(e, dt); S.logE = null; return r; })(updS6);
@@ -5773,7 +5809,7 @@ $('logsBtn').onclick = () => logShare(logRuns(), 'gilded-gate_all-runs_' + new D
 $('shareCopyBtn').onclick = logCopy; $('shareDlBtn').onclick = () => { const c = logShare.cur; if (c) logDownload(c.data, c.name); }; $('shareBackBtn').onclick = () => overlayBack('shareScreen');
 logLink();
 
-window.__g = { bossMarks, hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { courtLeft, courtN, COURT, noPlace, bossMarks, hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
