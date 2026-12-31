@@ -5686,15 +5686,24 @@ const BAR = (() => {
   const medal = g => { const c = ['#c8293c', '#2f63c0', '#e0a92e', '#3f8f4a']; for (let i = 0; i < 4; i++) { g.save(); g.translate(i * 40, 0); g.fillStyle = INK; g.fillRect(-8, 0, 16, 16); g.fillStyle = c[i]; g.fillRect(-6, 0, 12, 14); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(-1.5, 0, 3, 14); g.translate(0, 21); disc(g, 0, 0, 10, 10, INK); disc(g, 0, 0, 7.8, 7.8, lg(g, 0, -8, 0, 8, GOLD)); star(g, 10, j => j % 2 ? 2 : 5); g.fillStyle = '#7a4a12'; g.fill(); g.restore(); } };
 
   const q = { what: '', hp: 0, trail: 0, now: 0, next: [], done: false, open: false, name: '', wave: 0 }, M = { t: 0, hold: 0, hit: 0, lit: 0, turn: 0, key: '', at: -1, nameW: 0, font: false, shown: false };
+  function size() {   // how large it is on this screen, and how long the name
+    const K = +clamp((fadeUnder.w || 1920) / 1920 * (window.devicePixelRatio || 1), 0.4, 2).toFixed(3), name = $('bossName').textContent; if (K !== k || st !== S.stage || !cv.dataset.k) { k = K; st = S.stage; kept = {}; M.key = ''; if (cv.dataset.k !== String(k)) { cv.dataset.k = k; cv.width = Math.round(1080 * k); cv.height = Math.round(300 * k); } }
+    if (name !== q.name || !M.font) { q.name = name; M.font = document.fonts.check('52px "Jacquard 24"'); g.font = '52px "Jacquard 24"'; const w = Math.ceil(g.measureText(name).width); if (w !== M.nameW) { M.nameW = w; delete kept.plate; M.key = ''; } }
+  }
+  /* Its pieces, painted for the first time, stop a phone for a sixth of a second: that was felt whenever the Marquise came down, the moment her bar appears. So every piece this stage and wave
+     can need is painted beforehand, while the briefing is up, and looked at once, or the browser would put the work off. Again for a new wave (only its pennant is new) or another size of the screen. */
+  let peek;
+  function ahead() {
+    const key = [k, st, S.wave, M.font].join(); if (key === M.ahead) return; M.ahead = key; const q0 = { ...q }, m0 = { ...M };
+    for (const done of [false, true]) { Object.assign(q, { what: st === 6 ? '6' : String(st), hp: 0.6, trail: 0.7, now: 0.4, next: [0.2], done, wave: S.wave }); Object.assign(M, { lit: 0.5, hit: 0.1 }); paint(S.time); }
+    peek = peek || newCanvas(1, 1, () => {}).getContext('2d'); peek.drawImage(cv, 0, 0, 1, 1, 0, 0, 1, 1); g.clearRect(-X0, -Y0, 1080, 300); Object.assign(q, q0); Object.assign(M, m0, { key: '' });
+  }
   function draw() {   // called by hud()
-    if ($('bossBar').hidden) { M.shown = false; return; } cv = cv || $('bossCv'); g = g || cv.getContext('2d');
+    if ($('hud').hidden && $('bossBar').hidden) { M.shown = false; return; } cv = cv || $('bossCv'); g = g || cv.getContext('2d'); size(); ahead(); if ($('bossBar').hidden) { M.shown = false; return; }
     // what it should show now. After a hit the lost piece stays white for a moment, then runs out
-    const what = S.stage + (S.stage === 6 && S.s6.key ? 'key' : ''), fresh = !M.shown || q.what !== what, hp = clamp(bossHealth() || 0, 0, 1), m = bossMarks(), name = $('bossName').textContent, dt = fresh ? 0 : clamp(S.time - M.t, 0, 9), late = Math.max(0, dt - Math.max(0, M.hold));
+    const what = S.stage + (S.stage === 6 && S.s6.key ? 'key' : ''), fresh = !M.shown || q.what !== what, hp = clamp(bossHealth() || 0, 0, 1), m = bossMarks(), dt = fresh ? 0 : clamp(S.time - M.t, 0, 9), late = Math.max(0, dt - Math.max(0, M.hold));
     M.hold = fresh ? 0 : M.hold - dt; M.hit = fresh ? 0 : M.hit - dt; if (!fresh && hp < q.hp - 1e-4) { M.hold = 0.45; M.hit = 0.12; } q.trail = fresh ? hp : Math.max(hp, q.trail - late * 0.22); Object.assign(q, { what, hp, now: m.now, next: m.next, done: S.stage > 1 && S.wave < FINAL && m.now <= 0.004 && what !== '6key', open: bossOpen(), wave: S.wave }); M.t = S.time; M.shown = true;
     M.lit = fresh ? +q.open : clamp(M.lit + (q.open ? dt : -dt) * 6, 0, 1); M.turn += dt * 1.4 * M.lit;
-    // how large it is on this screen
-    const K = +clamp((fadeUnder.w || 1920) / 1920 * (window.devicePixelRatio || 1), 0.4, 2).toFixed(3); if (K !== k || st !== S.stage || !cv.dataset.k) { k = K; st = S.stage; kept = {}; M.key = ''; if (cv.dataset.k !== String(k)) { cv.dataset.k = k; cv.width = Math.round(1080 * k); cv.height = Math.round(300 * k); } }
-    if (name !== q.name || !M.font) { q.name = name; M.font = document.fonts.check('52px "Jacquard 24"'); g.font = '52px "Jacquard 24"'; const w = Math.ceil(g.measureText(name).width); if (w !== M.nameW) { M.nameW = w; delete kept.plate; M.key = ''; } }
     const key = [hp, q.trail, q.now, q.done, q.next.reduce((a, f) => a + f, q.next.length), M.lit, M.hit > 0, q.wave].join(); if (key === M.key && !((M.lit > 0 || LIVE[st]) && Math.abs(S.time - M.at) > (M.lit > 0 ? 0.001 : 0.03))) return; M.key = key; M.at = S.time; paint(S.time);
   }
   function paint(t) {
@@ -6057,10 +6066,10 @@ function speedCheck(o = {}) {   // o: the clock and the lengths, for the tests
   };
   const swap = (get, set, alt = () => {}) => { let f; return [() => { f = get(); set(alt); }, () => set(f)]; }, both = (...L) => [() => L.forEach(q => q[0]()), () => L.forEach(q => q[1]())], gone = id => { let d; return [() => { d = $(id).style.display; $(id).style.display = 'none'; }, () => { $(id).style.display = d; }]; };
   const bar = swap(() => BAR.draw, f => BAR.draw = f), scale = k => [() => { cv.width = W * SCALE * k; cv.height = H * SCALE * k; ctx.imageSmoothingEnabled = false; ctx.setTransform = (a, b, c, d, e, f) => CanvasRenderingContext2D.prototype.setTransform.call(ctx, a * k, b * k, c * k, d * k, e * k, f * k); }, () => { delete ctx.setTransform; cv.width = W * SCALE; cv.height = H * SCALE; ctx.imageSmoothingEnabled = false; }];
-  const PARTS = {   // what is left out. 1: drawn with every picture, 0: once a frame
+  const copies = tileOf, PARTS = {   // what is left out ('small copies': characters come straight from the sheets instead). 1: drawn with every picture, 0: once a frame
     'the whole picture': [1, swap(() => drawAll, f => drawAll = f)], 'three quarters of the size': [1, scale(0.75)], 'stage': [1, swap(() => drawSet, f => drawSet = f, () => { ctx.clearRect(-9, -9, W + 18, H + 18); ctx.fillStyle = '#2a2233'; ctx.fillRect(-9, -9, W + 18, H + 18); })],
     'gate': [1, both(swap(() => drawGate, f => drawGate = f), swap(() => standing, f => standing = f))], 'edge shade and ash': [1, swap(() => drawAmbientFront, f => drawAmbientFront = f)], 'Marquise': [1, swap(() => drawMarquise, f => drawMarquise = f)], 'her glow': [1, swap(() => mqAura, f => mqAura = f)],
-    'foes': [1, swap(() => S.enemies, f => S.enemies = f, [])], 'characters': [1, swap(() => drawHD, f => drawHD = f)], 'shadows': [1, swap(() => shadow, f => shadow = f)], 'light effects': [1, swap(() => drawFX, f => drawFX = f)], 'soft lights': [1, swap(() => glowAt, f => glowAt = f)],
+    'foes': [1, swap(() => S.enemies, f => S.enemies = f, [])], 'characters': [1, swap(() => drawHD, f => drawHD = f)], 'small copies of poses': [1, swap(() => tileOf, f => tileOf = f, (src, x, y, w, h, m, e) => src.white || crossesSlice(src, y, h) ? copies(src, x, y, w, h, m, e) : null)], 'shadows': [1, swap(() => shadow, f => shadow = f)], 'light effects': [1, swap(() => drawFX, f => drawFX = f)], 'soft lights': [1, swap(() => glowAt, f => glowAt = f)],
     'flames': [1, swap(() => flame, f => flame = f)], 'circles': [1, both(swap(() => fillCirc, f => fillCirc = f), swap(() => ringCirc, f => ringCirc = f))], 'hero ring': [1, swap(() => drawHeroRing, f => drawHeroRing = f)],
     'boss bar painting': [0, bar], 'boss bar': [0, both(bar, gone('bossBar'))], 'whole display': [0, both(bar, gone('hud'))], 'red edges (added)': [0, swap(() => S.hero.hp, f => S.hero.hp = f, 15)] };
   return SPEEDING = (async () => {
