@@ -1146,21 +1146,47 @@ function circPath(ring, r) {
   }
   CIRC_PATHS.set(k, p); return p;
 }
-function fillCirc(g, x, y, r, col, alpha) {
-  if (!(r >= 0)) return; g.globalAlpha = alpha == null ? 1 : alpha; g.fillStyle = col; x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2;
-  g.translate(x, y); g.fill(circPath(false, r)); g.translate(-x, -y); g.globalAlpha = 1;
+/* A large ring is still hundreds of little squares, and a phone works them out anew each time it is drawn (the Marquise's great seal, 2026-12-31). So from the second time on, a circle
+   of the same size and colour is a picture: the same pixels, one copy. Colours that never come back (stage 6) stay shapes. */
+const CIRC_PICS = new Map(), CIRC_SEEN = new Set(), CIRC_MAX = 24e6; let CIRC_BYTES = 0;
+function circPic(ring, r, col) {
+  if (r < 6) return null; const k = (ring ? 'r' : 'd') + r + col; let p = CIRC_PICS.get(k); if (p) { CIRC_PICS.delete(k); CIRC_PICS.set(k, p); return p; }
+  if (!CIRC_SEEN.has(k)) { if (CIRC_SEEN.size > 4000) CIRC_SEEN.clear(); CIRC_SEEN.add(k); return null; }
+  p = newCanvas(4 * r + 4, 4 * r + 4, g => { g.scale(2, 2); g.translate(r + 1, r + 1); g.fillStyle = col; g.fill(circPath(ring, r)); }); CIRC_PICS.set(k, p); CIRC_BYTES += p.width * p.height * 4;
+  while (CIRC_BYTES > CIRC_MAX && CIRC_PICS.size > 1) { const [k0, p0] = CIRC_PICS.entries().next().value; CIRC_PICS.delete(k0); CIRC_BYTES -= p0.width * p0.height * 4; } return p;
 }
-function ringCirc(g, x, y, r, col, alpha) {
-  if (!(r >= 0)) return; g.globalAlpha = alpha == null ? 1 : alpha; g.fillStyle = col; x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2;
-  g.translate(x, y); g.fill(circPath(true, r)); g.translate(-x, -y); g.globalAlpha = 1;
+function circ(g, ring, x, y, r, col, alpha) {
+  if (!(r >= 0)) return; g.globalAlpha = alpha == null ? 1 : alpha; g.fillStyle = col; x = Math.round(x * 2) / 2; y = Math.round(y * 2) / 2; r = Math.round(r * 2) / 2;
+  const p = circPic(ring, r, col); if (p) { const s = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(p, x - r - 1, y - r - 1, 2 * r + 2, 2 * r + 2); g.imageSmoothingEnabled = s; }
+  else { g.translate(x, y); g.fill(circPath(ring, r)); g.translate(-x, -y); } g.globalAlpha = 1;
 }
+function fillCirc(g, x, y, r, col, alpha) { circ(g, false, x, y, r, col, alpha); }
+function ringCirc(g, x, y, r, col, alpha) { circ(g, true, x, y, r, col, alpha); }
 const snap = v => Math.round(v * 2) / 2;
+/* Fire. A flame is some 40 thin strips and the column of a great seal 1,400, which was too much for a phone (2026-12-31). Both are painted beforehand now, two pixels a unit: the flames in every
+   size in one picture (5 heights by 8 ways of swaying), a column in 13 pictures (5 while it shoots up, 8 of its rippling), its four colours side by side, because each fades by itself. */
+const stripPic = (w, h, f) => newCanvas(w, h, g => { const d = g.createImageData(w, h), p = new Uint32Array(d.data.buffer); f((x, y, n, c) => { if (y >= 0 && y < h) p.fill((0xff000000 | parseInt(c.slice(5, 7) + c.slice(3, 5) + c.slice(1, 3), 16)) >>> 0, y * w + Math.max(0, x), y * w + Math.min(w, x + n)); }); g.putImageData(d, 0, 0); });
+const FL = { n: 28, sizes: 26, pic: null };   // n: how large the box of one flame is; sizes: in steps of 0.05
+function flames() {
+  return FL.pic = stripPic(40 * FL.n, FL.sizes * FL.n, put => { for (let s = 0; s < FL.sizes; s++) for (let a = 0; a < 40; a++) { const sc = (s + 1) * 0.05, f = (a % 5 - 2) / 2, th = (a / 5 | 0) * Math.PI / 4;
+    for (const [col, k] of [['#a3263a', 1], ['#e8742c', 0.72], ['#ffe36b', 0.42]]) { const hgt = (7 + f * 1.5) * sc * k, w = 3.2 * sc * k;
+      for (let i = 0; i < hgt; i += 0.5) { const u = i / hgt, ww = w * (1 - u) * (0.75 + 0.5 * Math.sin(u * 3.1)), sway = Math.sin(th + i * 0.8) * u * 1.2 * sc; put(a * FL.n + FL.n / 2 + Math.round((sway - ww) * 2), (s + 1) * FL.n - 2 - Math.round(i * 2), Math.max(1, Math.round(ww * 4)), col); } } } });
+}
 function flame(x, y, sc, t) { // a small animated fire with its base centred on x,y
-  const f = Math.sin(t * 13 + x) * 0.5 + Math.sin(t * 7.3 + y * 1.7) * 0.5;
-  for (const [col, k] of [['#a3263a', 1], ['#e8742c', 0.72], ['#ffe36b', 0.42]]) {
-    ctx.fillStyle = col; const hgt = (7 + f * 1.5) * sc * k, w = 3.2 * sc * k;
-    for (let i = 0; i < hgt; i += 0.5) { const u = i / hgt, ww = w * (1 - u) * (0.75 + 0.5 * Math.sin(u * 3.1)), sway = Math.sin(t * 9 + i * 0.8 + x) * u * 1.2 * sc; ctx.fillRect(snap(x - ww + sway), snap(y - i) - 0.5, Math.max(0.5, snap(ww * 2)), 0.5); }
-  }
+  const s = Math.min(FL.sizes, Math.round(sc * 20)); if (s < 1) return; const f = Math.sin(t * 13 + x) * 0.5 + Math.sin(t * 7.3 + y * 1.7) * 0.5, th = t * 9 + x, a = Math.round(f * 2) + 2 + 5 * (((Math.round(th / Math.PI * 4) % 8) + 8) % 8), sm = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(FL.pic || flames(), a * FL.n, (s - 1) * FL.n, FL.n, FL.n, snap(x) - FL.n / 4, snap(y) + 0.5 - FL.n / 2, FL.n / 2, FL.n / 2); ctx.imageSmoothingEnabled = sm;
+}
+const COLS = new Map(), COL_FRAMES = 13, COL_FIRE = [['#7a1a30', 1], ['#e8742c', 0.76], ['#ffe36b', 0.48], ['#fff8e0', 0.22]], COL_HOLY = [['#c9962e', 1], ['#ffe36b', 0.76], ['#fff6c8', 0.48], ['#ffffff', 0.22]];
+function column(r, big, holy, n) {   // one picture of a column of fire: n 0 to 4 as it rises, 5 to 12 rippling
+  const key = r + (big ? 'b' : '') + (holy ? 'h' : ''); let L = COLS.get(key); if (!L) { if (COLS.size > 14) COLS.delete(COLS.keys().next().value); COLS.set(key, L = []); } if (L[n]) return L[n];
+  const hgt = r * (big ? 3.4 : 2.5) * Math.min(1, (n + 1) / 6), ph = n * Math.PI / 4, lay = [], H = Math.ceil(hgt * 2) + 1; let W = 0; for (const [col, k] of holy ? COL_HOLY : COL_FIRE) { const h = Math.ceil(r * k * 2) + 1; lay.push({ col, k, x: W, h }); W += 2 * h; }
+  return L[n] = { lay, H, c: stripPic(W, H, put => { for (const l of lay) for (let i = 0; i < hgt; i += 0.5) { const u = i / hgt, ww = r * l.k * (1 - u * u) * (0.84 + 0.16 * Math.sin(i * 1.3 + ph)); if (ww >= 0.25) put(l.x + l.h - Math.round(ww * 2), H - 1 - Math.round(i * 2), Math.round(ww * 4), l.col); } }) };
+}
+function columnAhead(r, big, holy) { for (let n = 0; n < COL_FRAMES; n++) { const L = COLS.get(r + (big ? 'b' : '') + (holy ? 'h' : '')); if (!L || !L[n]) { column(r, big, holy, n); return; } } }   // one more picture each time, while the seal is still a warning
+function drawColumn(f, t) {
+  const p = f.t / f.T, g = (1 - p) * 5, q = column(f.r, !!f.big, !!f.holy, g < 1 ? Math.min(4, Math.floor(g * 6)) : 5 + Math.floor(t * 30 / Math.PI * 4) % 8), fade = Math.min(1, p * 2.5), x = snap(f.x), y = snap(f.y), s = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false; ctx.globalAlpha = fade; for (const l of q.lay) ctx.drawImage(q.c, l.x, 0, 2 * l.h, q.H, x - l.h / 2, y + 0.5 - q.H / 2, l.h, q.H / 2); ctx.imageSmoothingEnabled = s;
+  ctx.globalAlpha = 1; ringCirc(ctx, f.x, f.y, f.r * (1 + (1 - p) * 0.7), '#fff0dc', fade);
 }
 function distSeg(px, py, m) { const dx = m.x1 - m.x0, dy = m.y1 - m.y0, u = clamp(((px - m.x0) * dx + (py - m.y0) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(px - m.x0 - dx * u, py - m.y0 - dy * u); }
 
@@ -5403,6 +5429,7 @@ function drawTemper(b, t) {   // her temper, on the dais under her feet: a bar t
   for (let i = 0; i < 5; i++) { ctx.fillStyle = '#0a0610'; ctx.fillRect(x0 + 2.5 + i * 6 - 0.5, y0 + 5.5, 4, 4); ctx.fillStyle = i < 5 - b.rages ? '#ff3b4f' : '#3a2e44'; ctx.fillRect(x0 + 2.5 + i * 6, y0 + 6, 3, 3); }
 }
 function drawSeal(q, t) {
+  if (S.stage !== 4) columnAhead(q.r, q.big, false);
   const b = S.boss, p = 1 - q.t / q.T, hot = q.t < 0.25 && ((t * 20) | 0) % 2, holy = S.stage === 4, col = hot ? '#fff0dc' : holy ? '#ffe36b' : q.big ? '#ff6a3c' : '#ff3b4f';
   fillCirc(ctx, q.x, q.y, q.r, holy ? '#3a2a08' : '#3d0612', 0.25 + 0.25 * p); fillCirc(ctx, q.x, q.y, q.r * p, holy ? '#fff6c8' : q.big ? '#ff7a3c' : '#ff3b4f', 0.32);
   if (S.stage === 1) { drawFX('fx_seal', q.x, q.y, q.r * 2.15, -t * (q.big ? 0.6 : 1.1), 0.55 + 0.45 * p); if (hot) drawFX('fx_seal', q.x, q.y, q.r * 2.15, -t * (q.big ? 0.6 : 1.1), 0.7); }
@@ -5562,12 +5589,7 @@ function render() {
     if (f.k === 'boom' && !f.col && HDS_WHITE) { const a = HD.fx_boom, u = 1 - f.t / (f.t0 || (f.t0 = f.t)), w = f.r * 2.6 * (0.7 + 0.5 * u); ctx.save(); ctx.globalAlpha = Math.min(1, f.t / f.t0 * 2.2); ctx.imageSmoothingEnabled = true; ctx.translate(f.x, f.y); ctx.drawImage(HDS, a.x, a.y, a.w, a.h, -w / 2, -w * a.h / a.w / 2, w, w * a.h / a.w); ctx.restore(); continue; }
     if (f.k === 'boom') { fillCirc(ctx, f.x, f.y, f.r * (f.small ? 1 : 1.1), f.t > 0.1 ? '#f2ead8' : f.col || '#e8742c', f.small ? 0.5 : 0.75); }
     else if (f.k === 'pillar' && f.holy && HDS_WHITE) { const p = f.t / f.T, sz = f.r * (f.big ? 4.2 : 4.6), fade = Math.min(1, p * 2.5); drawFX('fx_smite', f.x, f.y - sz * 0.3, sz, 0, fade); if (p > 0.6) drawFX('fx_smite', f.x, f.y - sz * 0.3, sz, 0, (p - 0.6) * 2.5); ringCirc(ctx, f.x, f.y, f.r * (1 + (1 - p) * 0.7), '#fff6c8', fade * 0.8); }
-    else if (f.k === 'pillar') {
-      const p = f.t / f.T, hgt = f.r * (f.big ? 3.4 : 2.5) * Math.min(1, (1 - p) * 5), fade = Math.min(1, p * 2.5);
-      for (const [col, k] of f.holy ? [['#c9962e', 1], ['#ffe36b', 0.76], ['#fff6c8', 0.48], ['#ffffff', 0.22]] : [['#7a1a30', 1], ['#e8742c', 0.76], ['#ffe36b', 0.48], ['#fff8e0', 0.22]]) { ctx.fillStyle = col; ctx.globalAlpha = fade;
-        for (let i = 0; i < hgt; i += 0.5) { const u = i / hgt, ww = f.r * k * (1 - u * u) * (0.84 + 0.16 * Math.sin(i * 1.3 + t * 30)); if (ww >= 0.25) ctx.fillRect(snap(f.x - ww), snap(f.y - i), snap(ww * 2), 0.5); } }
-      ctx.globalAlpha = 1; ringCirc(ctx, f.x, f.y, f.r * (1 + (1 - p) * 0.7), '#fff0dc', fade);
-    }
+    else if (f.k === 'pillar') drawColumn(f, t);
     else if (f.k === 'slash') f.hb || ringCirc(ctx, f.x, f.y, f.r, '#f2ead8', Math.min(1, f.t * 6));
     else if (f.k === 'blade' && HDS2_WHITE && HD.s6_ghost_sword) { const u = 1 - f.t / f.T, a = Math.min(1, f.t * 6); drawSpr('s6_ghost_sword', 0, f.x, f.y - 46 / 2 + 6, 46 * 48 / 200, a, 0); drawFX('s6_ghost_sword', f.x, f.y - 46 / 2 + 6, 46, 0, 0.3 * a); drawFX('fx_impact', f.x, f.y, 34 * (0.6 + u), u * 2, 1 - u); }   // ART TEST: it plunges in, flashes, fades
     else if (f.k === 'blade') { const u = 1 - f.t / f.T, y = f.y - 70 * (1 - Math.min(1, u * 1.6)); ctx.globalAlpha = Math.min(1, f.t * 8); poly([[f.x - 2.5, y - 34], [f.x + 2.5, y - 34], [f.x + 2.5, y - 4], [f.x, y + 2], [f.x - 2.5, y - 4]], '#e6e8f0', '#1a1420', 1); ctx.fillStyle = '#c9962e'; ctx.fillRect(Math.round(f.x) - 6, Math.round(y - 36), 12, 2.5); ctx.fillStyle = '#5a3a1a'; ctx.fillRect(Math.round(f.x) - 1, Math.round(y - 44), 2, 8); ctx.globalAlpha = 1; }
@@ -6080,7 +6102,8 @@ function speedCheck(o = {}) {   // o: the clock and the lengths, for the tests
       if (!o.raf) { said.textContent = 'Speed check: getting ready'; const t0 = now(), cut = () => sheetsFor(1).every(v => v.cut && v.cut.done); while (now() - t0 < 2500 || !cut() && now() - t0 < 30000) await tick(); }   // full screen comes up, the sheets are cut into slices
       const R = { speedCheck: 1, build, at: new Date().toISOString(), ua: navigator.userAgent, screen: [innerWidth, innerHeight, r2(devicePixelRatio || 1)], full: !!document.fullscreenElement, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0, play: {} };
       try { const gl = document.createElement('canvas').getContext('webgl'), x = gl && gl.getExtension('WEBGL_debug_renderer_info'); R.gpu = gl ? String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : 'none'; const l = gl && gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } catch (e) {}
-      await play(1.5); R.play.quiet = await play(3); tell(0.04); foes = 16; await play(1); R.play.foes = await play(4); tell(0.09); down = true; R.play.arrives = await play(1.5); R.play.marquise = await play(5); tell(0.16);
+      await play(1.5); R.play.quiet = await play(3); tell(0.04); foes = 16; await play(1); R.play.foes = await play(4); tell(0.09); down = true; R.play.arrives = await play(1.5); R.play.marquise = await play(5); tell(0.14);
+      { const b = S.boss; b.chan = null; b.stag = 0; b.atkT = 4; b.big = true; b.castT = b.cast = 1.9; addBlast(S.hero.x, S.hero.y, 52, 1.9, { big: true, mult: 1.8, burn: 3.5, track: true }); } R.play.seal = await play(5.5); tell(0.2);   // her great seal, from the warning to the last flame
       // how often each picture has to be drawn for a frame to take about 50 ms
       const time = async n => { for (let i = 0; i < 5; i++) await step(n); const N = Math.max(4, Math.round(16 * len)), a = await step(n); let b; for (let i = 0; i < N; i++) b = await step(n); return (b[0] - a[0]) / N; };
       let n = 1, ms = await time(1); for (let i = 0; i < 6 && ms < 42 && n < 64; i++) { n = Math.min(64, ms < 20 ? n * 2 : Math.ceil(n * 50 / ms)); ms = await time(n); }
@@ -6106,7 +6129,7 @@ function speedShow() {   // the card before it
 }
 window.addEventListener('hashchange', speedShow); speedShow();
 
-window.__g = { speedCheck, sheetsFor, cutFor, enemyHD, ballAt, wallAt, TALL, PROPS2, ET, SET, uxEdge, uxRim, uxDist, uxFree, uxWay, offUx, uxClear, uxFell, bossD, strikesHim, EDGE, KNEEL, BAR, bossHealth, bossOpen, SETS, setReady, gateNames, gateCut, GATE_FIRE, GUN_AT, HOLE_AT, doorAt, lampLight, courtLeft, courtN, COURT, noPlace, bossMarks, hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
+window.__g = { speedCheck, circPath, fillCirc, ringCirc, flame, column, sheetsFor, cutFor, enemyHD, ballAt, wallAt, TALL, PROPS2, ET, SET, uxEdge, uxRim, uxDist, uxFree, uxWay, offUx, uxClear, uxFell, bossD, strikesHim, EDGE, KNEEL, BAR, bossHealth, bossOpen, SETS, setReady, gateNames, gateCut, GATE_FIRE, GUN_AT, HOLE_AT, doorAt, lampLight, courtLeft, courtN, COURT, noPlace, bossMarks, hurtHero, hurtComp, damageGate, company, schoolN, mastered, rankUp, priceOf, omenOffers, chooseOmen, OMENS, finish, canFinish, finKind, FINISH, firePower, panache, dodged, dashWait, LESSON, compPrice, halbZone, heelOf, otherFoe, pace, HU, CT, choose, shopMark, renderDraft, reroll, useItem, crowdSpot, touchSpot, ITEM_R, throwSpot, friPose, FRI, FR_AT, FR_TIP, frame, halbPose, halbFoe, HALB, HB_AT, HB_TIP, HB_ARC, spawn, muskPose, MUSK, MK_AT, MK_TIP, muskLoaded, comp3dReady: () => !!HDS11_WHITE, dogPose, compLook, D3_AT, DOG, HEEL, dog3dReady: () => !!HDS11_WHITE, uxWedge, uxDanger, blocked, inCone, uxSheet: () => HDS10, uxLook, uxPose, uxShown, U3, U3_PIN, U3_HEAD, UXC, mouthOf, eyeOf, ux3dReady: () => !!HDS10_WHITE, vicLook, vicPose, K3_AT, VC_AT, K3_BOX, K3_STRIDE, K3_SH, K3_TIP, muzzle, vic3dReady: () => !!HDS9_WHITE, celFeet, celLook, celPose, C3_AT, C3_N, cel3dReady: () => !!HDS8_WHITE, mqLook, mqPose, M3_AT, mq3dReady: () => !!HDS7_WHITE, capLook, capPose, B3_AT, B3_STRIDE, cap3dReady: () => !!HDS6_WHITE, heroPose, heroFace, heroTip, heroFr, artReady, artSheets: v => { if (v) [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE] = v; return [HDS_WHITE, HDS2_WHITE, HDS3_WHITE, HDS4_WHITE, HDS5_WHITE, HDS6_WHITE, HDS7_WHITE, HDS8_WHITE, HDS9_WHITE, HDS10_WHITE, HDS11_WHITE]; }, H3_STRIDE, H3_AT, H3_TIP, hero3dReady: () => !!HDS5_WHITE, sarasPose, S3_AT, saras3dReady: () => !!HDS4_WHITE, veraPose, V3_AT, HD, vera3dReady: () => !!HDS3_WHITE, startRage, SND, FX, sfx, logRuns, heroTarget, MU, MUSIC, musicPlay, musicStop, HALOS, addBoulder, strikeAt, openDraft, say, gameOver, win, exposeEssence, essenceHit, breakSpear, addField, HU, buyCard, addComp, useItem, STAGE_ITEMS, damage, S, K, update, render, hud, startGame, choose, confirmDraft, reroll, canCall, callEarly };
 requestAnimationFrame(frame);
 })();
 </script>
